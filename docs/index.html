@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>lavalink.blood — Lavalink v4 Client for Blood</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #121620;
+      --border: #23293a;
+      --text: #e6eaf2;
+      --muted: #9aa4b8;
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --code-bg: #0d1017;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      display: flex;
+      min-height: 100vh;
+    }
+    aside {
+      width: 260px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .author {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+    nav a {
+      display: block;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      margin-bottom: 2px;
+    }
+    nav a:hover {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+    main {
+      flex: 1;
+      max-width: 900px;
+      padding: 44px 48px 80px;
+    }
+    h1 { font-size: 2.2rem; margin: 0 0 12px; letter-spacing: -0.03em; }
+    h2 {
+      font-size: 1.45rem;
+      margin: 44px 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 { font-size: 1.1rem; margin: 24px 0 8px; color: #f3f6fc; }
+    p, li { color: #cfd6e4; }
+    .lead { font-size: 1.08rem; color: var(--muted); margin-bottom: 28px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin: 22px 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card strong { display: block; margin-bottom: 4px; color: var(--text); }
+    .card span { font-size: 0.9rem; color: var(--muted); }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      overflow-x: auto;
+      position: relative;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #e2e8f0;
+    }
+    p code, li code, td code {
+      background: rgba(255,255,255,0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.86em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 0.92rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .ok { color: var(--green); font-weight: 600; }
+    @media (max-width: 860px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; }
+      main { padding: 28px 20px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">lavalink.blood <span class="badge">v0.1.0</span></div>
+    <div class="author">By Ronkit Roy</div>
+    <nav>
+      <a href="#overview">Overview</a>
+      <a href="#install">Installation</a>
+      <a href="#quickstart">Quick Start</a>
+      <a href="#cluster">Multi-Node &amp; Failover</a>
+      <a href="#queue">Queue Engine</a>
+      <a href="#filters">Audio Filters</a>
+      <a href="#rest">REST v4 &amp; Gateway</a>
+      <a href="#testing">Zero-Socket Testing</a>
+    </nav>
+  </aside>
+
+  <main>
+    <section id="overview">
+      <h1>lavalink.blood</h1>
+      <p class="lead">
+        An industry-grade <strong>Lavalink v4</strong> client, multi-node load balancer, and audio queue engine
+        for the <a href="https://blood-lang.org" style="color:#ef4444;">Blood</a> programming language.
+      </p>
+
+      <div class="grid">
+        <div class="card">
+          <strong>Complete Lavalink v4</strong>
+          <span>REST API, Gateway WebSocket events, session resuming, and voice state sync.</span>
+        </div>
+        <div class="card">
+          <strong>Multi-Node Load Balancer</strong>
+          <span>Weighted penalty scoring (CPU, players, frame deficit) with automatic guild failover.</span>
+        </div>
+        <div class="card">
+          <strong>Deterministic Queue</strong>
+          <span>Track/Queue loop modes, history, Fisher-Yates shuffle, dedupe, and safe bounds errors.</span>
+        </div>
+        <div class="card">
+          <strong>Effect-Tracked I/O</strong>
+          <span>Powered by Blood's <code>LavalinkTransport</code> service for in-memory mock testing.</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Installation</h2>
+      <p>Add <code>lavalink.blood</code> directly from GitHub using the Blood package manager:</p>
+      <pre><code>blood pkg add github:&lt;your-username&gt;/lavalink.blood@v0.1.0
+blood pkg lock</code></pre>
+      <p>Or declare it in your <code>package.blood</code>:</p>
+      <pre><code>deps: [
+    Dep {
+        name: "lavalink"
+        source: .Git { url: "https://github.com/&lt;your-username&gt;/lavalink.blood.git", tag: "v0.1.0" }
+        caps: [.Clock, .Net, .Random, .Scheduler]
+    }
+]</code></pre>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick Start</h2>
+      <pre><code>pub fn play_song(bot_id: str, guild_id: str, user_id: str) needs { lavalink.LavalinkTransport } fails { lavalink.LavalinkError } {
+    let cfg = lavalink.NodeConfig.new("127.0.0.1", 2333, "youshallnotpass", bot_id, false)?
+    let client = lavalink.LavalinkClient.new(cfg)
+
+    // Search YouTube and enqueue the top match in one call
+    let added = client.resolve_and_enqueue(guild_id, "ytsearch:daft punk", user_id)?
+    if added &gt; 0 {
+        let _ = client.play_next(guild_id)?
+    }
+}</code></pre>
+    </section>
+
+    <section id="cluster">
+      <h2>Multi-Node Load Balancing &amp; Failover</h2>
+      <p>
+        <code>NodePool</code> scores nodes using Lavalink's penalty formula (playing players, Lavalink CPU,
+        system CPU, nulled frames, and frame deficit) and automatically routes or fails over guilds:
+      </p>
+      <pre><code>let pool = lavalink.NodePool.new()
+pool.add_node("us-east", cfg_us)?
+pool.add_node("eu-west", cfg_eu)?
+
+// Route a guild to the healthiest, lowest-penalty node
+let node_name = pool.route_guild("123456789012345678")?
+
+// If a node drops, fail over to the best remaining node
+let backup = pool.failover_guild("123456789012345678", node_name)?</code></pre>
+    </section>
+
+    <section id="queue">
+      <h2>Queue Engine</h2>
+      <table>
+        <thead>
+          <tr><th>Method</th><th>Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>enqueue</code> / <code>enqueue_front</code></td><td>Append to back or insert as next track</td></tr>
+          <tr><td><code>advance</code> / <code>previous</code></td><td>Advance honoring <code>LoopMode</code> or step back in history</td></tr>
+          <tr><td><code>shuffle(seed)</code></td><td>Deterministic Fisher-Yates shuffle</td></tr>
+          <tr><td><code>dedupe()</code></td><td>Removes duplicate upcoming tracks by identifier</td></tr>
+          <tr><td><code>move_track</code> / <code>remove_at</code></td><td>Bounds-checked reordering and removal</td></tr>
+          <tr><td><code>total_duration_ms()</code></td><td>Total queued duration (excluding livestreams)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="filters">
+      <h2>Audio Filters &amp; Presets</h2>
+      <p>All filter values are validated before hitting Lavalink (e.g. volume <code>0.0..=5.0</code>, EQ band <code>0..=14</code>, gain <code>-0.25..=1.0</code>).</p>
+      <pre><code>client.set_filters(guild_id, lavalink.Filters.nightcore())?
+client.set_filters(guild_id, lavalink.Filters.bass_boost())?
+client.set_filters(guild_id, lavalink.Filters.eight_d())?
+client.set_filters(guild_id, lavalink.Filters.empty())? // Reset all filters</code></pre>
+    </section>
+
+    <section id="rest">
+      <h2>REST v4 &amp; Gateway</h2>
+      <p>
+        <code>RestClient</code> covers <code>/version</code>, <code>/v4/info</code>, <code>/v4/stats</code>,
+        <code>/v4/loadtracks</code>, <code>/v4/decodetrack</code>, <code>/v4/decodetracks</code>,
+        <code>/v4/sessions/{id}/players</code>, and <code>/v4/sessions/{id}</code>.
+        <code>GatewaySession</code> parses all Lavalink v4 opcodes (<code>ready</code>, <code>playerUpdate</code>,
+        <code>stats</code>, <code>event</code>) and automatically attaches <code>Session-Id</code> on reconnects.
+      </p>
+    </section>
+
+    <section id="testing">
+      <h2>Zero-Socket Testing</h2>
+      <p>Swap <code>lavalink.LavalinkTransport</code> in any test with <code>provide { MockTransport }</code>:</p>
+      <pre><code>blood check
+blood test --engine vm</code></pre>
+      <p class="ok">All 9 unit &amp; integration tests pass on Blood v0.0.26.</p>
+    </section>
+  </main>
+</body>
+</html>

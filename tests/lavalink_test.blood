@@ -116,3 +116,51 @@ test "RestClient handles empty loadtracks via MockEmptyTransport" {
         }
     }
 }
+
+test "TrackQueue shuffle, dedupe, and total_duration_ms" {
+    let q = lavalink.TrackQueue.new()
+    q.enqueue(sample_track("1", "Track One"), "u1")
+    q.enqueue(sample_track("2", "Track Two"), "u2")
+    q.enqueue(sample_track("1", "Track One Duplicate"), "u3")
+    q.enqueue(sample_track("3", "Track Three"), "u4")
+
+    let removed = q.dedupe()
+    assert removed == 1
+    assert q.len() == 3
+    assert q.total_duration_ms() == 540000
+
+    q.shuffle(42)
+    assert q.len() == 3
+}
+
+test "NodePool load balancing and automatic guild failover" {
+    let pool = lavalink.NodePool.new()
+    let c1 = lavalink.NodeConfig.new("node1.local", 2333, "pass", "123", false)?
+    let c2 = lavalink.NodeConfig.new("node2.local", 2333, "pass", "123", false)?
+    pool.add_node("us-east", c1)?
+    pool.add_node("eu-west", c2)?
+
+    pool.update_stats("us-east", lavalink.Stats {
+        players: 40,
+        playing_players: 35,
+        uptime: 10000,
+        memory: lavalink.MemoryStats { free: 100, used: 900, allocated: 1000, reservable: 2000 },
+        cpu: lavalink.CpuStats { cores: 4, system_load: 0.75, lavalink_load: 0.60 },
+    })
+    pool.update_stats("eu-west", lavalink.Stats {
+        players: 2,
+        playing_players: 1,
+        uptime: 10000,
+        memory: lavalink.MemoryStats { free: 1800, used: 200, allocated: 2000, reservable: 2000 },
+        cpu: lavalink.CpuStats { cores: 4, system_load: 0.05, lavalink_load: 0.02 },
+    })
+
+    let best = pool.best_node()?
+    assert best == "eu-west"
+
+    let routed = pool.route_guild("guild_999")?
+    assert routed == "eu-west"
+
+    let backup = pool.failover_guild("guild_999", "eu-west")?
+    assert backup == "us-east"
+}

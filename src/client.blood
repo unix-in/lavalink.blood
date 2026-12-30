@@ -225,6 +225,79 @@ pub fn LavalinkClient.set_filters(
     c.rest_client.update_player(sid, guild_id, true, req)?
 }
 
+/// Snapshot of a guild's current playback and queue state.
+@derive(Eq, Show)
+pub struct GuildState {
+    pub guild_id: str,
+    pub current: Option<QueuedTrack> = .None,
+    pub upcoming_count: u64 = 0,
+    pub total_duration_ms: u64 = 0,
+    pub loop_mode: LoopMode = .None,
+}
+
+/// Returns a snapshot of `guild_id`'s queue and playback state.
+pub fn LavalinkClient.guild_state(c: LavalinkClient, guild_id: str) -> GuildState {
+    match c.queues.get_cloned(guild_id) {
+        .Some(q) => GuildState {
+            guild_id: guild_id.clone(),
+            current: q.current(),
+            upcoming_count: q.len(),
+            total_duration_ms: q.total_duration_ms(),
+            loop_mode: q.loop_mode(),
+        },
+        .None => GuildState { guild_id: guild_id.clone() },
+    }
+}
+
+/// Resolves a URL or search query (`ytsearch:...`, etc.) and enqueues the result.
+/// Returns the number of tracks added to `guild_id`'s queue.
+pub fn LavalinkClient.resolve_and_enqueue(
+    mut c: LavalinkClient,
+    guild_id: str,
+    identifier: str,
+    requester_id: str,
+) -> u64 needs { LavalinkTransport } fails { LavalinkError } {
+    let res = c.rest_client.load_tracks(identifier)?
+    match res {
+        .TrackLoaded(t) => {
+            c.enqueue(guild_id, t, requester_id)
+            1
+        },
+        .PlaylistLoaded(pl) => {
+            let count = pl.tracks.len()
+            for t in pl.tracks {
+                c.enqueue(guild_id.clone(), t.clone(), requester_id.clone())
+            }
+            count
+        },
+        .SearchResult(tracks) => {
+            if tracks.get_cloned(0) is .Some(first) {
+                c.enqueue(guild_id, first, requester_id)
+                1
+            } else {
+                0
+            }
+        },
+        .Empty => 0,
+        .Error(exc) => fail LavalinkError.TrackLoadFailed {
+            message: exc.message ?? exc.cause,
+            severity: "${exc.severity}",
+        },
+    }
+}
+
+/// Skips the current track and plays the next queued track, or stops playback if empty.
+pub fn LavalinkClient.skip(
+    mut c: LavalinkClient,
+    guild_id: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let next = c.play_next(guild_id.clone())?
+    if next is .None {
+        let _ = c.stop(guild_id)?
+    }
+    next
+}
+
 /// Handles an incoming `GatewayEvent`, updating node stats and auto-advancing queues.
 pub fn LavalinkClient.handle_event(
     mut c: LavalinkClient,

@@ -179,6 +179,58 @@ pub fn TrackQueue.history(q: TrackQueue) -> Vec<QueuedTrack> {
     q.past.clone()
 }
 
+/// Deterministic Fisher-Yates shuffle of upcoming tracks using `seed`.
+pub fn TrackQueue.shuffle(mut q: TrackQueue, seed: u64) -> () {
+    let n = q.upcoming.len()
+    if n <= 1 {
+        return
+    }
+    let state = if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed }
+    let i = n - 1
+    while i > 0 {
+        state = state ^ (state << 13)
+        state = state ^ (state >> 7)
+        state = state ^ (state << 17)
+        let j = state % (i + 1)
+        if i != j {
+            let tmp = q.upcoming[i].clone()
+            q.upcoming[i] = q.upcoming[j].clone()
+            q.upcoming[j] = tmp
+        }
+        i -= 1
+    }
+}
+
+/// Removes duplicate upcoming tracks by `track.info.identifier`, keeping the first occurrence.
+/// Returns the number of duplicates removed.
+pub fn TrackQueue.dedupe(mut q: TrackQueue) -> u64 {
+    let seen: Set<str> = Set.new()
+    let kept: Vec<QueuedTrack> = []
+    let removed: u64 = 0
+    for item in q.upcoming {
+        let id = item.track.info.identifier.clone()
+        if seen.contains(id) {
+            removed += 1
+        } else {
+            seen.insert(id)
+            kept.push(item.clone())
+        }
+    }
+    q.upcoming = kept
+    removed
+}
+
+/// Sums the duration in milliseconds of all non-stream upcoming tracks.
+pub fn TrackQueue.total_duration_ms(q: TrackQueue) -> u64 {
+    let total: u64 = 0
+    for item in q.upcoming {
+        if !item.track.info.is_stream {
+            total += item.track.info.length
+        }
+    }
+    total
+}
+
 priv fn TrackQueue.record_history(mut q: TrackQueue, item: QueuedTrack) -> () {
     q.past.push(item.clone())
     if q.past.len() > q.max_history {

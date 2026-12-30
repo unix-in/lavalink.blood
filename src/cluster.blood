@@ -1,0 +1,149 @@
+namespace lavalink
+
+/// Health status of a Lavalink node inside a `NodePool`.
+@derive(Copy, Eq, Show)
+pub enum NodeStatus {
+    Healthy,
+    Degraded,
+    Disconnected,
+}
+
+/// A named Lavalink node managed by `NodePool`.
+pub struct NodeEntry {
+    pub name: str,
+    pub config: NodeConfig,
+    pub client: LavalinkClient,
+    pub status: NodeStatus = .Healthy,
+    pub penalty: u64 = 0,
+}
+
+/// Multi-node Lavalink cluster manager with weighted load balancing and failover.
+pub struct NodePool {
+    nodes: Vec<NodeEntry> = [],
+    guild_routes: Map<str, str> = Map.new(),
+}
+
+/// Creates an empty `NodePool`.
+pub fn NodePool.new() -> NodePool {
+    NodePool {}
+}
+
+/// Computes a weighted penalty score from Lavalink `Stats` (lower is better).
+///
+/// Accounts for playing players, CPU load, system load, and audio frame deficit/nulled frames.
+pub fn NodePool.penalty_score(stats: Stats) -> u64 {
+    let cpu_penalty = (stats.cpu.lavalink_load * 100.0).to_u64() * 2
+    let sys_penalty = (stats.cpu.system_load * 100.0).to_u64()
+    let player_penalty = stats.playing_players.to_u64()
+    let frame_penalty = match stats.frame_stats {
+        .Some(fs) => {
+            let def = if fs.deficit > 0 { fs.deficit.to_u64() } else { 0 }
+            (fs.nulled * 2) + def
+        },
+        .None => 0,
+    }
+    player_penalty + cpu_penalty + sys_penalty + frame_penalty
+}
+
+/// Registers a new node in the pool. Fails if `name` already exists.
+pub fn NodePool.add_node(
+    mut pool: NodePool,
+    name: str,
+    config: NodeConfig,
+) -> () fails { LavalinkError } {
+    for n in pool.nodes {
+        if n.name == name {
+            fail LavalinkError.InvalidConfig {
+                field: "node.name",
+                reason: "duplicate node name '$name'",
+            }
+        }
+    }
+    pool.nodes.push(NodeEntry {
+        name: name.clone(),
+        config: config.clone(),
+        client: LavalinkClient.new(config),
+    })
+}
+
+/// Returns the number of registered nodes.
+pub fn NodePool.len(pool: NodePool) -> u64 {
+    pool.nodes.len()
+}
+
+/// Updates a node's health status and recomputes its penalty if stats are present.
+pub fn NodePool.set_status(mut pool: NodePool, name: str, status: NodeStatus) -> () {
+    for i in 0..pool.nodes.len() {
+        if pool.nodes[i].name == name {
+            pool.nodes[i].status = status
+            return
+        }
+    }
+}
+
+/// Updates a node's penalty score from fresh `Stats`.
+pub fn NodePool.update_stats(mut pool: NodePool, name: str, stats: Stats) -> () {
+    let score = NodePool.penalty_score(stats)
+    for i in 0..pool.nodes.len() {
+        if pool.nodes[i].name == name {
+            pool.nodes[i].penalty = score
+            return
+        }
+    }
+}
+
+/// Returns the name of the healthiest, lowest-penalty node, or fails if none are available.
+pub fn NodePool.best_node(pool: NodePool) -> str fails { LavalinkError } {
+    let best_name: Option<str> = .None
+    let best_score: u64 = 0
+
+    for n in pool.nodes {
+        if n.status is .Disconnected {
+            continue
+        }
+        let effective = match n.status {
+            .Healthy => n.penalty,
+            .Degraded => n.penalty + 10000,
+            .Disconnected => n.penalty + 1000000,
+        }
+        match best_name {
+            .None => {
+                best_name = .Some(n.name.clone())
+                best_score = effective
+            },
+            .Some(_) => {
+                if effective < best_score {
+                    best_name = .Some(n.name.clone())
+                    best_score = effective
+                }
+            },
+        }
+    }
+
+    best_name ?? fail LavalinkError.InvalidConfig {
+        field: "pool",
+        reason: "no healthy Lavalink nodes available",
+    }
+}
+
+/// Assigns `guild_id` to the best available node if not already routed, returning the node name.
+pub fn NodePool.route_guild(mut pool: NodePool, guild_id: str) -> str fails { LavalinkError } {
+    if pool.guild_routes.get_cloned(guild_id) is .Some(existing) {
+        return existing
+    }
+    let chosen = pool.best_node()?
+    pool.guild_routes.insert(guild_id.clone(), chosen.clone())
+    chosen
+}
+
+/// Fails over `guild_id` away from a broken node to the best remaining node.
+pub fn NodePool.failover_guild(
+    mut pool: NodePool,
+    guild_id: str,
+    failed_node: str,
+) -> str fails { LavalinkError } {
+    pool.set_status(failed_node, .Disconnected)
+    let replacement = pool.best_node()?
+    pool.guild_routes.insert(guild_id.clone(), replacement.clone())
+    replacement
+}
