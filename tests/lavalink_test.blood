@@ -166,3 +166,41 @@ test "NodePool load balancing and automatic guild failover" {
     let backup = pool.failover_guild("guild_999", "eu-west")?
     assert backup == "us-east"
 }
+
+test "Track formatting and fluent Filters builders" {
+    let t = sample_track("abc", "Around the World")
+    assert t.formatted_duration() == "3:00"
+    assert t.display_title() == "Around the World — Test Artist"
+
+    let f = lavalink.Filters.empty()
+        .with_volume(1.5)
+        .with_timescale(1.1, 1.0, 1.0)
+        .with_rotation(0.2)
+    f.validate()?
+}
+
+test "LavalinkManager routes, plays, and fails over guild state" {
+    let mgr = lavalink.LavalinkManager.new()
+    let c1 = lavalink.NodeConfig.new("node1.local", 2333, "pass", "123", false)?
+    let c2 = lavalink.NodeConfig.new("node2.local", 2333, "pass", "123", false)?
+    mgr.add_node("primary", c1)?
+    mgr.add_node("backup", c2)?
+    assert mgr.node_count() == 2
+
+    let assigned = mgr.ensure_guild_node("guild_42")?
+    assert assigned == "primary"
+
+    mgr.set_loop("guild_42", .Queue)?
+    let state = mgr.guild_state("guild_42")?
+    assert state.loop_mode == .Queue
+
+    provide { MockEmptyTransport } {
+        let outcome = mgr.play("guild_42", "ytsearch:nothing", "user_1")?
+        assert outcome is .NoMatches
+    }
+
+    let moved_to = mgr.failover("guild_42", "primary")?
+    assert moved_to == "backup"
+    let migrated_state = mgr.guild_state("guild_42")?
+    assert migrated_state.loop_mode == .Queue
+}

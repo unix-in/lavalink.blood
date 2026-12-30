@@ -1,0 +1,315 @@
+namespace lavalink
+
+/// High-level outcome returned by `LavalinkManager.play`.
+@derive(Eq, Show)
+pub enum PlayOutcome {
+    /// No track was playing, so playback started immediately.
+    Started(Track),
+    /// A track was already playing, so the resolved track was added to the queue.
+    Queued(Track),
+    /// A playlist was resolved; `started` is true if playback began immediately.
+    PlaylistQueued {
+        name: str,
+        count: u64,
+        started: bool,
+    },
+    /// Lavalink returned no matches for the query or URL.
+    NoMatches,
+}
+
+/// Production-grade, batteries-included Lavalink v4 manager for Discord bots.
+///
+/// Combines `NodePool` load balancing, automatic guild failover, per-guild `TrackQueue`
+/// management, voice state forwarding, and one-line playback controls.
+pub struct LavalinkManager {
+    pool: NodePool,
+}
+
+/// Creates a new `LavalinkManager` with an empty `NodePool`.
+pub fn LavalinkManager.new() -> LavalinkManager {
+    LavalinkManager {
+        pool: NodePool.new(),
+    }
+}
+
+/// Registers a Lavalink v4 node with the manager's pool.
+pub fn LavalinkManager.add_node(
+    mut mgr: LavalinkManager,
+    name: str,
+    config: NodeConfig,
+) -> () fails { LavalinkError } {
+    mgr.pool.add_node(name, config)?
+}
+
+/// Returns the number of registered Lavalink nodes.
+pub fn LavalinkManager.node_count(mgr: LavalinkManager) -> u64 {
+    mgr.pool.len()
+}
+
+/// Returns the name of the node currently assigned to `guild_id` (routing it if needed).
+pub fn LavalinkManager.ensure_guild_node(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> str fails { LavalinkError } {
+    mgr.pool.route_guild(guild_id)?
+}
+
+priv fn LavalinkManager.find_node_index(mgr: LavalinkManager, name: str) -> Option<u64> {
+    for i in 0..mgr.pool.nodes.len() {
+        if mgr.pool.nodes[i].name == name {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn LavalinkManager.guild_node_index(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> u64 fails { LavalinkError } {
+    let node_name = mgr.pool.route_guild(guild_id)?
+    mgr.find_node_index(node_name) ?? fail LavalinkError.InvalidConfig {
+        field: "pool",
+        reason: "routed node '$node_name' not found in pool",
+    }
+}
+
+/// Resolves a URL or search query (`ytsearch:...`), routes `guild_id` to the best node,
+/// enqueues the track(s), and starts playback automatically if the player is idle.
+pub fn LavalinkManager.play(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    query: str,
+    requester_id: str,
+) -> PlayOutcome needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    let res = mgr.pool.nodes[idx].client.rest().load_tracks(query)?
+
+    let was_idle = mgr.pool.nodes[idx].client.guild_state(guild_id.clone()).current is .None
+
+    match res {
+        .TrackLoaded(track) => {
+            mgr.pool.nodes[idx].client.enqueue(guild_id.clone(), track.clone(), requester_id)
+            if was_idle {
+                let _ = mgr.pool.nodes[idx].client.play_next(guild_id)?
+                .Started(track)
+            } else {
+                .Queued(track)
+            }
+        },
+        .SearchResult(tracks) => {
+            let .Some(first) = tracks.get_cloned(0) else { return .NoMatches }
+            mgr.pool.nodes[idx].client.enqueue(guild_id.clone(), first.clone(), requester_id)
+            if was_idle {
+                let _ = mgr.pool.nodes[idx].client.play_next(guild_id)?
+                .Started(first)
+            } else {
+                .Queued(first)
+            }
+        },
+        .PlaylistLoaded(pl) => {
+            let count = pl.tracks.len()
+            for t in pl.tracks {
+                mgr.pool.nodes[idx].client.enqueue(guild_id.clone(), t.clone(), requester_id.clone())
+            }
+            let started = if was_idle && count > 0 {
+                let _ = mgr.pool.nodes[idx].client.play_next(guild_id)?
+                true
+            } else {
+                false
+            }
+            .PlaylistQueued {
+                name: pl.info.name,
+                count: count,
+                started: started,
+            }
+        },
+        .Empty => .NoMatches,
+        .Error(exc) => fail LavalinkError.TrackLoadFailed {
+            message: exc.message ?? exc.cause,
+            severity: "${exc.severity}",
+        },
+    }
+}
+
+/// Forwards Discord `VOICE_STATE_UPDATE` to the guild's assigned Lavalink node.
+pub fn LavalinkManager.on_voice_state(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    session_id: str,
+    channel_id: Option<str>,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.on_voice_state_update(guild_id, session_id, channel_id)?
+}
+
+/// Forwards Discord `VOICE_SERVER_UPDATE` to the guild's assigned Lavalink node.
+pub fn LavalinkManager.on_voice_server(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    token: str,
+    endpoint: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.on_voice_server_update(guild_id, token, endpoint)?
+}
+
+/// Skips the current track in `guild_id` and starts the next queued track (or stops if empty).
+pub fn LavalinkManager.skip(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.skip(guild_id)?
+}
+
+/// Stops playback in `guild_id` and clears its upcoming queue.
+pub fn LavalinkManager.stop(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    let q = mgr.pool.nodes[idx].client.queues.get_cloned(guild_id.clone()) ?? TrackQueue.new()
+    q.clear()
+    mgr.pool.nodes[idx].client.queues.insert(guild_id.clone(), move q)
+    mgr.pool.nodes[idx].client.stop(guild_id)?
+}
+
+/// Pauses playback in `guild_id`.
+pub fn LavalinkManager.pause(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.set_paused(guild_id, true)?
+}
+
+/// Resumes playback in `guild_id`.
+pub fn LavalinkManager.resume(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.set_paused(guild_id, false)?
+}
+
+/// Sets playback volume (`0..=1000`) for `guild_id`.
+pub fn LavalinkManager.volume(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    vol: u16,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.set_volume(guild_id, vol)?
+}
+
+/// Seeks to `position_ms` in `guild_id`.
+pub fn LavalinkManager.seek(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    position_ms: u64,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.seek(guild_id, position_ms)?
+}
+
+/// Applies validated `Filters` to `guild_id`.
+pub fn LavalinkManager.apply_filters(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    filters: Filters,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.set_filters(guild_id, filters)?
+}
+
+/// Resets all active audio filters for `guild_id`.
+pub fn LavalinkManager.clear_filters(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    mgr.apply_filters(guild_id, Filters.empty())?
+}
+
+/// Sets the `LoopMode` (`.None`, `.Track`, `.Queue`) for `guild_id`.
+pub fn LavalinkManager.set_loop(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    mode: LoopMode,
+) -> () fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    let q = mgr.pool.nodes[idx].client.queues.get_cloned(guild_id.clone()) ?? TrackQueue.new()
+    q.set_loop(mode)
+    mgr.pool.nodes[idx].client.queues.insert(guild_id.clone(), move q)
+}
+
+/// Shuffles upcoming tracks for `guild_id` using `seed`.
+pub fn LavalinkManager.shuffle(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    seed: u64,
+) -> () fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    let q = mgr.pool.nodes[idx].client.queues.get_cloned(guild_id.clone()) ?? TrackQueue.new()
+    q.shuffle(seed)
+    mgr.pool.nodes[idx].client.queues.insert(guild_id.clone(), move q)
+}
+
+/// Removes duplicate upcoming tracks in `guild_id` and returns the count removed.
+pub fn LavalinkManager.dedupe(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> u64 fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    let q = mgr.pool.nodes[idx].client.queues.get_cloned(guild_id.clone()) ?? TrackQueue.new()
+    let removed = q.dedupe()
+    mgr.pool.nodes[idx].client.queues.insert(guild_id.clone(), move q)
+    removed
+}
+
+/// Returns a `GuildState` snapshot for `guild_id`.
+pub fn LavalinkManager.guild_state(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+) -> GuildState fails { LavalinkError } {
+    let idx = mgr.guild_node_index(guild_id.clone())?
+    mgr.pool.nodes[idx].client.guild_state(guild_id)
+}
+
+/// Processes a `GatewayEvent` from `node_name`, updating pool penalty scores and auto-advancing queues.
+pub fn LavalinkManager.handle_node_event(
+    mut mgr: LavalinkManager,
+    node_name: str,
+    event: GatewayEvent,
+) -> () needs { LavalinkTransport } fails { LavalinkError } {
+    if event is .Stats(s) {
+        mgr.pool.update_stats(node_name.clone(), s)
+    }
+    if mgr.find_node_index(node_name) is .Some(idx) {
+        mgr.pool.nodes[idx].client.handle_event(event)?
+    }
+}
+
+/// Migrates `guild_id`'s queue and voice state from `failed_node` to the best healthy node.
+pub fn LavalinkManager.failover(
+    mut mgr: LavalinkManager,
+    guild_id: str,
+    failed_node: str,
+) -> str fails { LavalinkError } {
+    let old_idx = mgr.find_node_index(failed_node.clone())
+    let new_name = mgr.pool.failover_guild(guild_id.clone(), failed_node)?
+    let new_idx = mgr.find_node_index(new_name.clone()) ?? fail LavalinkError.InvalidConfig {
+        field: "pool",
+        reason: "replacement node '$new_name' not found",
+    }
+
+    if old_idx is .Some(oi) {
+        if mgr.pool.nodes[oi].client.queues.get_cloned(guild_id.clone()) is .Some(q) {
+            mgr.pool.nodes[new_idx].client.queues.insert(guild_id.clone(), move q)
+        }
+        if mgr.pool.nodes[oi].client.voice_states.get_cloned(guild_id.clone()) is .Some(vs) {
+            mgr.pool.nodes[new_idx].client.voice_states.insert(guild_id.clone(), move vs)
+        }
+    }
+    new_name
+}

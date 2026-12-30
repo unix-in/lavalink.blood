@@ -26,24 +26,32 @@ Most Lavalink libraries in other ecosystems force you to trade off between featu
 Add `lavalink.blood` from GitHub:
 
 ```bash
-blood pkg add github:unix-in/lavalink.blood@v0.1.0
+blood pkg add github:unix-in/lavalink.blood@v0.1.1
 blood pkg lock
 ```
 
 ---
 
-## Quick Start
+## Quick Start (One-Line Bot Manager)
 
 ```blood
-pub fn enqueue_song(bot_user_id: str) needs { lavalink.LavalinkTransport } fails { lavalink.LavalinkError } {
-    let cfg = lavalink.NodeConfig.new("127.0.0.1", 2333, "youshallnotpass", bot_user_id, false)?
-    let client = lavalink.LavalinkClient.new(cfg)
+pub fn music_bot_example(bot_id: str, guild_id: str, user_id: str)
+    needs { lavalink.LavalinkTransport }
+    fails { lavalink.LavalinkError }
+{
+    let mgr = lavalink.LavalinkManager.new()
+    mgr.add_node("primary", lavalink.NodeConfig.new("127.0.0.1", 2333, "youshallnotpass", bot_id, false)?)?
 
-    // Resolves tracks, playlists, or searches and enqueues in one call
-    let added = client.resolve_and_enqueue("123456789012345678", "ytsearch:daft punk", "987654321098765432")?
-    if added > 0 {
-        let _ = client.play_next("123456789012345678")?
+    // Resolves track/playlist/search, routes guild to best node, and starts playback if idle
+    match mgr.play(guild_id, "ytsearch:daft punk", user_id)? {
+        .Started(track) => { /* Now playing: track.display_title() (track.formatted_duration()) */ },
+        .Queued(track) => { /* Added to queue */ },
+        .PlaylistQueued { name, count, .. } => { /* Queued count tracks from name */ },
+        .NoMatches => {},
     }
+
+    // Fluent audio filters
+    let _ = mgr.apply_filters(guild_id, lavalink.Filters.empty().with_volume(1.25).with_rotation(0.2))?
 }
 ```
 

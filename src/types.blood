@@ -17,10 +17,33 @@ pub struct TrackInfo {
 }
 
 /// A decoded/encoded Lavalink v4 track.
-@derive(std.Json, Eq, Show)
+@derive(Eq, Show, std.Json)
 pub struct Track {
     pub encoded: str,
     pub info: TrackInfo,
+}
+
+/// Formats `Track.info.length` as `MM:SS`, `H:MM:SS`, or `"LIVE"` for streams.
+pub fn Track.formatted_duration(t: Track) -> str {
+    if t.info.is_stream {
+        return "LIVE"
+    }
+    let total_secs = t.info.length / 1000
+    let hours = total_secs / 3600
+    let mins = (total_secs % 3600) / 60
+    let secs = total_secs % 60
+    let sec_pad = if secs < 10 { "0$secs" } else { "$secs" }
+    if hours > 0 {
+        let min_pad = if mins < 10 { "0$mins" } else { "$mins" }
+        "$hours:$min_pad:$sec_pad"
+    } else {
+        "$mins:$sec_pad"
+    }
+}
+
+/// Returns `"Title — Author"` for display in embeds and now-playing messages.
+pub fn Track.display_title(t: Track) -> str {
+    "${t.info.title} — ${t.info.author}"
 }
 
 /// Metadata for a loaded playlist.
@@ -249,6 +272,52 @@ pub fn Filters.eight_d() -> Filters {
     Filters {
         rotation: .Some(RotationFilter { rotation_hz: .Some(0.2) }),
     }
+}
+
+/// Preset: Vaporwave (0.85x speed, 0.80x pitch).
+pub fn Filters.vaporwave() -> Filters {
+    Filters {
+        timescale: .Some(TimescaleFilter {
+            speed: .Some(0.85),
+            pitch: .Some(0.80),
+            rate: .Some(1.0),
+        }),
+    }
+}
+
+/// Preset: Soft low-pass filter for mellow background listening.
+pub fn Filters.soft() -> Filters {
+    Filters {
+        low_pass: .Some(LowPassFilter { smoothing: .Some(20.0) }),
+    }
+}
+
+/// Fluent helper: sets volume (`0.0..=5.0`) on a `Filters` value.
+pub fn Filters.with_volume(move f: Filters, volume: f64) -> Filters {
+    f.volume = .Some(volume)
+    f
+}
+
+/// Fluent helper: sets timescale (`speed`, `pitch`, `rate`) on a `Filters` value.
+pub fn Filters.with_timescale(move f: Filters, speed: f64, pitch: f64, rate: f64) -> Filters {
+    f.timescale = .Some(TimescaleFilter {
+        speed: .Some(speed),
+        pitch: .Some(pitch),
+        rate: .Some(rate),
+    })
+    f
+}
+
+/// Fluent helper: sets 8D rotation frequency in Hz on a `Filters` value.
+pub fn Filters.with_rotation(move f: Filters, rotation_hz: f64) -> Filters {
+    f.rotation = .Some(RotationFilter { rotation_hz: .Some(rotation_hz) })
+    f
+}
+
+/// Fluent helper: sets low-pass smoothing on a `Filters` value.
+pub fn Filters.with_low_pass(move f: Filters, smoothing: f64) -> Filters {
+    f.low_pass = .Some(LowPassFilter { smoothing: .Some(smoothing) })
+    f
 }
 
 /// Guild player state returned by Lavalink v4.
