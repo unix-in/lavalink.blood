@@ -9,8 +9,7 @@
       --bg: #07090e;
       --bg-glow: radial-gradient(circle at 20% 0%, rgba(239, 68, 68, 0.14), transparent 45%),
                  radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.12), transparent 40%);
-      --surface: rgba(17, 21, 32, 0.78);
-      --surface-solid: #111520;
+      --surface: rgba(17, 21, 32, 0.82);
       --border: rgba(255, 255, 255, 0.08);
       --border-hover: rgba(239, 68, 68, 0.45);
       --text: #eef2ff;
@@ -38,10 +37,10 @@
     }
     aside {
       width: 280px;
-      background: rgba(12, 15, 23, 0.92);
+      background: rgba(12, 15, 23, 0.94);
       backdrop-filter: blur(14px);
       border-right: 1px solid var(--border);
-      padding: 28px 20px;
+      padding: 26px 20px;
       position: sticky;
       top: 0;
       height: 100vh;
@@ -73,17 +72,25 @@
       color: #fca5a5;
       font-weight: 600;
     }
-    .author {
-      font-size: 0.83rem;
-      color: var(--muted);
-      margin-bottom: 18px;
+    .author { font-size: 0.83rem; color: var(--muted); margin-bottom: 14px; }
+    .search-box {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 0.86rem;
+      outline: none;
+      margin-bottom: 10px;
     }
+    .search-box:focus { border-color: var(--border-hover); }
     .nav-group {
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: #64748b;
-      margin: 18px 0 6px 10px;
+      margin: 16px 0 6px 10px;
       font-weight: 700;
     }
     nav a {
@@ -102,9 +109,7 @@
       background: rgba(255, 255, 255, 0.06);
       color: var(--text);
     }
-    nav a.active {
-      border-left: 2px solid var(--accent);
-    }
+    nav a.active { border-left: 2px solid var(--accent); }
     .gh-btn {
       display: inline-flex;
       align-items: center;
@@ -122,26 +127,10 @@
       font-weight: 600;
       transition: all 0.15s ease;
     }
-    .gh-btn:hover {
-      border-color: var(--border-hover);
-      background: rgba(239, 68, 68, 0.12);
-    }
-    main {
-      flex: 1;
-      max-width: 960px;
-      padding: 52px 56px 96px;
-    }
-    .hero {
-      padding-bottom: 28px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 34px;
-    }
-    .pill-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
+    .gh-btn:hover { border-color: var(--border-hover); background: rgba(239, 68, 68, 0.12); }
+    main { flex: 1; max-width: 980px; padding: 52px 56px 96px; }
+    .hero { padding-bottom: 28px; border-bottom: 1px solid var(--border); margin-bottom: 34px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .pill {
       font-size: 0.76rem;
       padding: 4px 10px;
@@ -186,17 +175,11 @@
       padding: 18px;
       transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: var(--border-hover);
-    }
+    .card:hover { transform: translateY(-2px); border-color: var(--border-hover); }
     .card-icon { font-size: 1.25rem; margin-bottom: 8px; }
     .card strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 0.98rem; }
     .card span { font-size: 0.88rem; color: var(--muted); line-height: 1.45; display: block; }
-    .code-wrap {
-      position: relative;
-      margin: 14px 0;
-    }
+    .code-wrap { position: relative; margin: 14px 0; }
     .copy-btn {
       position: absolute;
       top: 10px;
@@ -208,7 +191,6 @@
       padding: 4px 10px;
       border-radius: 6px;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
     .copy-btn:hover { color: var(--text); border-color: var(--border-hover); }
     pre {
@@ -217,14 +199,11 @@
       border-radius: 10px;
       padding: 18px;
       overflow-x: auto;
-      font-size: 0.87rem;
+      font-size: 0.86rem;
       line-height: 1.55;
       margin: 0;
     }
-    code {
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: #e2e8f0;
-    }
+    code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #e2e8f0; }
     p code, li code, td code {
       background: rgba(255, 255, 255, 0.07);
       padding: 2px 6px;
@@ -237,30 +216,69 @@
     .fn { color: var(--blue); }
     .st { color: #86efac; }
     .cm { color: #64748b; font-style: italic; }
-    .tabs {
-      display: flex;
-      gap: 6px;
-      margin-top: 18px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 8px;
-    }
-    .tab-btn {
-      background: transparent;
-      border: 1px solid transparent;
+    .tabs { display: flex; gap: 6px; margin-top: 18px; border-bottom: 1px solid var(--border); padding-bottom: 8px; flex-wrap: wrap; }
+    .tab-btn, .preset-btn {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
       color: var(--muted);
       padding: 6px 14px;
       border-radius: 8px;
       cursor: pointer;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 600;
+      transition: all 0.15s ease;
     }
-    .tab-btn.active {
+    .tab-btn.active, .preset-btn.active, .preset-btn:hover {
       background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(239, 68, 68, 0.35);
+      border-color: rgba(239, 68, 68, 0.45);
       color: #fca5a5;
     }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
+    .playground {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin: 18px 0;
+    }
+    .pg-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin: 16px 0;
+    }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .slider-row label span { color: var(--text); font-weight: 600; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .node-box {
+      background: rgba(10, 13, 20, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .node-box.winner { border-color: rgba(34, 197, 94, 0.55); box-shadow: 0 0 18px rgba(34, 197, 94, 0.1); }
+    .node-box.down { border-color: rgba(239, 68, 68, 0.45); opacity: 0.72; }
+    .node-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .status-tag { font-size: 0.74rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+    .status-tag.best { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .status-tag.standby { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+    .status-tag.offline { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .route-banner {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: rgba(34, 197, 94, 0.09);
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      font-size: 0.9rem;
+      color: #dcfce7;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -271,11 +289,7 @@
       overflow: hidden;
       border: 1px solid var(--border);
     }
-    th, td {
-      text-align: left;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
-    }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,0.03); }
     tr:last-child td { border-bottom: none; }
     @media (max-width: 900px) {
@@ -290,17 +304,18 @@
   <aside>
     <div class="brand"><span class="logo-dot"></span> lavalink.blood <span class="badge">v0.1.0</span></div>
     <div class="author">By Ronkit Roy</div>
-    <nav>
+    <input class="search-box" id="navSearch" type="text" placeholder="Filter sections..." oninput="filterNav(this.value)" />
+    <nav id="sideNav">
       <div class="nav-group">Getting Started</div>
       <a href="#overview" class="active">Overview</a>
       <a href="#install">Installation</a>
       <a href="#quickstart">Quick Start</a>
-      <div class="nav-group">Core Features</div>
-      <a href="#cluster">Multi-Node &amp; Failover</a>
+      <div class="nav-group">Interactive Playgrounds</div>
+      <a href="#filters">Filter Builder</a>
+      <a href="#cluster">Node Failover Sim</a>
+      <div class="nav-group">Reference</div>
       <a href="#queue">Queue Engine</a>
-      <a href="#filters">Audio Filters</a>
       <a href="#rest">REST v4 &amp; Gateway</a>
-      <div class="nav-group">Quality &amp; Testing</div>
       <a href="#testing">Zero-Socket Testing</a>
     </nav>
     <a class="gh-btn" href="https://github.com/unix-in/lavalink.blood" target="_blank" rel="noreferrer">
@@ -385,7 +400,6 @@ blood pkg lock</code></pre>
     <span class="kw">let</span> cfg = lavalink.<span class="ty">NodeConfig</span>.<span class="fn">new</span>(<span class="st">"127.0.0.1"</span>, 2333, <span class="st">"youshallnotpass"</span>, bot_id, <span class="kw">false</span>)?
     <span class="kw">let</span> client = lavalink.<span class="ty">LavalinkClient</span>.<span class="fn">new</span>(cfg)
 
-    <span class="cm">// Resolves tracks, playlists, or searches and enqueues in one call</span>
     <span class="kw">let</span> added = client.<span class="fn">resolve_and_enqueue</span>(guild_id, <span class="st">"ytsearch:daft punk"</span>, user_id)?
     <span class="kw">if</span> added &gt; 0 {
         <span class="kw">let</span> _ = client.<span class="fn">play_next</span>(guild_id)?
@@ -397,8 +411,7 @@ blood pkg lock</code></pre>
       <div id="tab-voice" class="tab-panel">
         <div class="code-wrap">
           <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-          <pre><code><span class="cm">// Forward Discord Gateway VOICE_STATE_UPDATE &amp; VOICE_SERVER_UPDATE</span>
-<span class="kw">let</span> _ = client.<span class="fn">on_voice_state_update</span>(guild_id, discord_session_id, .Some(channel_id))?
+          <pre><code><span class="kw">let</span> _ = client.<span class="fn">on_voice_state_update</span>(guild_id, discord_session_id, .Some(channel_id))?
 <span class="kw">let</span> _ = client.<span class="fn">on_voice_server_update</span>(guild_id, voice_token, voice_endpoint)?</code></pre>
         </div>
       </div>
@@ -407,27 +420,89 @@ blood pkg lock</code></pre>
         <div class="code-wrap">
           <button class="copy-btn" onclick="copyCode(this)">Copy</button>
           <pre><code><span class="kw">while</span> client.<span class="fn">gateway</span>().<span class="fn">poll_event</span>()? <span class="kw">is</span> .Some(ev) {
-    <span class="cm">// Automatically updates node stats and advances queue on TrackEnd</span>
     client.<span class="fn">handle_event</span>(ev)?
 }</code></pre>
         </div>
       </div>
     </section>
 
-    <section id="cluster">
-      <h2>Multi-Node Load Balancing &amp; Failover</h2>
-      <p>
-        <code>NodePool</code> scores nodes using Lavalink's weighted penalty formula (playing players, Lavalink CPU,
-        system CPU, nulled frames, and frame deficit) and automatically routes or fails over guilds:
-      </p>
-      <div class="code-wrap">
-        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-        <pre><code><span class="kw">let</span> pool = lavalink.<span class="ty">NodePool</span>.<span class="fn">new</span>()
-pool.<span class="fn">add_node</span>(<span class="st">"us-east"</span>, cfg_us)?
-pool.<span class="fn">add_node</span>(<span class="st">"eu-west"</span>, cfg_eu)?
+    <section id="filters">
+      <h2>Interactive Audio Filter Builder</h2>
+      <p>Tweak sliders or click a preset to generate validated Blood <code>Filters</code> code in real time:</p>
+      <div class="playground">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button class="preset-btn" onclick="applyPreset('nightcore')">Nightcore</button>
+          <button class="preset-btn" onclick="applyPreset('eightd')">8D Spatial</button>
+          <button class="preset-btn" onclick="applyPreset('vapor')">Vaporwave</button>
+          <button class="preset-btn" onclick="applyPreset('reset')">Reset</button>
+        </div>
+        <div class="pg-grid">
+          <div class="slider-row">
+            <label>Volume <span id="valVol">1.00</span></label>
+            <input id="slVol" type="range" min="0" max="5" step="0.05" value="1" oninput="renderFilterCode()" />
+          </div>
+          <div class="slider-row">
+            <label>Speed <span id="valSpeed">1.00</span></label>
+            <input id="slSpeed" type="range" min="0.5" max="2.0" step="0.05" value="1" oninput="renderFilterCode()" />
+          </div>
+          <div class="slider-row">
+            <label>Pitch <span id="valPitch">1.00</span></label>
+            <input id="slPitch" type="range" min="0.5" max="2.0" step="0.05" value="1" oninput="renderFilterCode()" />
+          </div>
+          <div class="slider-row">
+            <label>8D Rotation (Hz) <span id="valRot">0.00</span></label>
+            <input id="slRot" type="range" min="0" max="1.0" step="0.05" value="0" oninput="renderFilterCode()" />
+          </div>
+        </div>
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <pre><code id="filterOutput"></code></pre>
+        </div>
+      </div>
+    </section>
 
-<span class="kw">let</span> chosen = pool.<span class="fn">route_guild</span>(<span class="st">"123456789012345678"</span>)?
-<span class="kw">let</span> backup = pool.<span class="fn">failover_guild</span>(<span class="st">"123456789012345678"</span>, chosen)?</code></pre>
+    <section id="cluster">
+      <h2>Interactive Multi-Node Failover Simulator</h2>
+      <p>Adjust node load or simulate an outage to see how <code>NodePool.penalty_score()</code> routes guilds:</p>
+      <div class="playground">
+        <div class="pg-grid">
+          <div class="node-box" id="boxUs">
+            <div class="node-header">
+              <strong>us-east</strong>
+              <span class="status-tag standby" id="tagUs">Standby</span>
+            </div>
+            <div class="slider-row">
+              <label>Playing Players <span id="usPlayersVal">35</span></label>
+              <input id="usPlayers" type="range" min="0" max="100" value="35" oninput="renderPool()" />
+            </div>
+            <div class="slider-row">
+              <label>Lavalink CPU <span id="usCpuVal">0.60</span></label>
+              <input id="usCpu" type="range" min="0" max="1" step="0.05" value="0.60" oninput="renderPool()" />
+            </div>
+            <label style="font-size:0.84rem; color:var(--muted); display:flex; gap:8px; align-items:center; margin-top:8px; cursor:pointer;">
+              <input type="checkbox" id="usDown" onchange="renderPool()" /> Simulate Disconnected
+            </label>
+          </div>
+
+          <div class="node-box" id="boxEu">
+            <div class="node-header">
+              <strong>eu-west</strong>
+              <span class="status-tag best" id="tagEu">Best Node</span>
+            </div>
+            <div class="slider-row">
+              <label>Playing Players <span id="euPlayersVal">2</span></label>
+              <input id="euPlayers" type="range" min="0" max="100" value="2" oninput="renderPool()" />
+            </div>
+            <div class="slider-row">
+              <label>Lavalink CPU <span id="euCpuVal">0.05</span></label>
+              <input id="euCpu" type="range" min="0" max="1" step="0.05" value="0.05" oninput="renderPool()" />
+            </div>
+            <label style="font-size:0.84rem; color:var(--muted); display:flex; gap:8px; align-items:center; margin-top:8px; cursor:pointer;">
+              <input type="checkbox" id="euDown" onchange="renderPool()" /> Simulate Disconnected
+            </label>
+          </div>
+        </div>
+        <div class="route-banner" id="poolBanner"></div>
       </div>
     </section>
 
@@ -446,18 +521,6 @@ pool.<span class="fn">add_node</span>(<span class="st">"eu-west"</span>, cfg_eu)
           <tr><td><code>total_duration_ms()</code></td><td>Total queued duration (excluding livestreams)</td></tr>
         </tbody>
       </table>
-    </section>
-
-    <section id="filters">
-      <h2>Audio Filters &amp; Presets</h2>
-      <p>All filter values are validated before hitting Lavalink (volume <code>0.0..=5.0</code>, EQ band <code>0..=14</code>, gain <code>-0.25..=1.0</code>).</p>
-      <div class="code-wrap">
-        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-        <pre><code>client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">nightcore</span>())?
-client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">bass_boost</span>())?
-client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">eight_d</span>())?
-client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">empty</span>())?</code></pre>
-      </div>
     </section>
 
     <section id="rest">
@@ -490,12 +553,110 @@ blood test --engine vm</code></pre>
         setTimeout(() => { btn.innerText = 'Copy'; }, 1400);
       });
     }
+
     function switchTab(e, id) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       e.target.classList.add('active');
       document.getElementById(id).classList.add('active');
     }
+
+    function filterNav(q) {
+      const term = q.trim().toLowerCase();
+      document.querySelectorAll('#sideNav a').forEach(a => {
+        a.style.display = a.innerText.toLowerCase().includes(term) ? 'flex' : 'none';
+      });
+    }
+
+    function applyPreset(name) {
+      const vol = document.getElementById('slVol');
+      const sp = document.getElementById('slSpeed');
+      const pt = document.getElementById('slPitch');
+      const rt = document.getElementById('slRot');
+      if (name === 'nightcore') { vol.value = 1.0; sp.value = 1.25; pt.value = 1.25; rt.value = 0.0; }
+      else if (name === 'eightd') { vol.value = 1.0; sp.value = 1.0; pt.value = 1.0; rt.value = 0.2; }
+      else if (name === 'vapor') { vol.value = 1.0; sp.value = 0.85; pt.value = 0.8; rt.value = 0.0; }
+      else { vol.value = 1.0; sp.value = 1.0; pt.value = 1.0; rt.value = 0.0; }
+      renderFilterCode();
+    }
+
+    function renderFilterCode() {
+      const vol = parseFloat(document.getElementById('slVol').value).toFixed(2);
+      const sp = parseFloat(document.getElementById('slSpeed').value).toFixed(2);
+      const pt = parseFloat(document.getElementById('slPitch').value).toFixed(2);
+      const rt = parseFloat(document.getElementById('slRot').value).toFixed(2);
+      document.getElementById('valVol').innerText = vol;
+      document.getElementById('valSpeed').innerText = sp;
+      document.getElementById('valPitch').innerText = pt;
+      document.getElementById('valRot').innerText = rt;
+
+      const lines = ['let filters = lavalink.Filters {'];
+      if (vol !== '1.00') lines.push(`    volume: .Some(${vol}),`);
+      if (sp !== '1.00' || pt !== '1.00') {
+        lines.push('    timescale: .Some(lavalink.TimescaleFilter {');
+        lines.push(`        speed: .Some(${sp}),`);
+        lines.push(`        pitch: .Some(${pt}),`);
+        lines.push('        rate: .Some(1.0),');
+        lines.push('    }),');
+      }
+      if (rt !== '0.00') {
+        lines.push(`    rotation: .Some(lavalink.RotationFilter { rotation_hz: .Some(${rt}) }),`);
+      }
+      lines.push('}');
+      lines.push('client.set_filters(guild_id, filters)?');
+      document.getElementById('filterOutput').innerText = lines.join('\n');
+    }
+
+    function renderPool() {
+      const usP = parseInt(document.getElementById('usPlayers').value, 10);
+      const usC = parseFloat(document.getElementById('usCpu').value);
+      const usDown = document.getElementById('usDown').checked;
+      const euP = parseInt(document.getElementById('euPlayers').value, 10);
+      const euC = parseFloat(document.getElementById('euCpu').value);
+      const euDown = document.getElementById('euDown').checked;
+
+      document.getElementById('usPlayersVal').innerText = usP;
+      document.getElementById('usCpuVal').innerText = usC.toFixed(2);
+      document.getElementById('euPlayersVal').innerText = euP;
+      document.getElementById('euCpuVal').innerText = euC.toFixed(2);
+
+      const usScore = usP + Math.round(usC * 100) * 2;
+      const euScore = euP + Math.round(euC * 100) * 2;
+
+      const boxUs = document.getElementById('boxUs');
+      const boxEu = document.getElementById('boxEu');
+      const tagUs = document.getElementById('tagUs');
+      const tagEu = document.getElementById('tagEu');
+      const banner = document.getElementById('poolBanner');
+
+      boxUs.className = 'node-box' + (usDown ? ' down' : '');
+      boxEu.className = 'node-box' + (euDown ? ' down' : '');
+
+      if (usDown && euDown) {
+        tagUs.className = 'status-tag offline'; tagUs.innerText = 'Disconnected';
+        tagEu.className = 'status-tag offline'; tagEu.innerText = 'Disconnected';
+        banner.innerText = 'NodePool.best_node() -> Error: no healthy Lavalink nodes available';
+        return;
+      }
+
+      const pickUs = !usDown && (euDown || usScore <= euScore);
+      if (pickUs) {
+        boxUs.classList.add('winner');
+        tagUs.className = 'status-tag best'; tagUs.innerText = `Best (penalty ${usScore})`;
+        tagEu.className = euDown ? 'status-tag offline' : 'status-tag standby';
+        tagEu.innerText = euDown ? 'Disconnected' : `Standby (penalty ${euScore})`;
+        banner.innerText = `pool.route_guild("guild_999") -> "us-east" (penalty ${usScore})`;
+      } else {
+        boxEu.classList.add('winner');
+        tagEu.className = 'status-tag best'; tagEu.innerText = `Best (penalty ${euScore})`;
+        tagUs.className = usDown ? 'status-tag offline' : 'status-tag standby';
+        tagUs.innerText = usDown ? 'Disconnected' : `Standby (penalty ${usScore})`;
+        banner.innerText = `pool.route_guild("guild_999") -> "eu-west" (penalty ${euScore})`;
+      }
+    }
+
+    renderFilterCode();
+    renderPool();
   </script>
 </body>
 </html>
