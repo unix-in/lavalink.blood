@@ -147,3 +147,18 @@ pub fn NodePool.failover_guild(
     pool.guild_routes.insert(guild_id.clone(), replacement.clone())
     replacement
 }
+
+/// Returns a view of the `LavalinkClient` for a named node, if registered.
+pub fn NodePool.client_for(pool: NodePool, name: str) -> Option<view LavalinkClient> {
+    for i in 0..pool.nodes.len() {
+        if pool.nodes[i].name == name {
+            return .Some(pool.nodes[i].client)
+        }
+    }
+    .None
+}
+
+/// Returns the assigned node name for `guild_id`, if already routed.
+pub fn NodePool.guild_node(pool: NodePool, guild_id: str) -> Option<str> {
+    pool.guild_routes.get_cloned(guild_id)
+}

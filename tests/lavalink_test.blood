@@ -160,6 +160,8 @@ test "NodePool load balancing and automatic guild failover" {
 
     let routed = pool.route_guild("guild_999")?
     assert routed == "eu-west"
+    assert pool.guild_node("guild_999") is .Some(_)
+    assert pool.client_for("eu-west") is .Some(_)
 
     let backup = pool.failover_guild("guild_999", "eu-west")?
     assert backup == "us-east"
