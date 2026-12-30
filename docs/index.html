@@ -6,31 +6,42 @@
   <title>lavalink.blood — Lavalink v4 Client for Blood</title>
   <style>
     :root {
-      --bg: #0b0d12;
-      --surface: #121620;
-      --border: #23293a;
-      --text: #e6eaf2;
-      --muted: #9aa4b8;
+      --bg: #07090e;
+      --bg-glow: radial-gradient(circle at 20% 0%, rgba(239, 68, 68, 0.14), transparent 45%),
+                 radial-gradient(circle at 85% 15%, rgba(99, 102, 241, 0.12), transparent 40%);
+      --surface: rgba(17, 21, 32, 0.78);
+      --surface-solid: #111520;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(239, 68, 68, 0.45);
+      --text: #eef2ff;
+      --muted: #94a3b8;
       --accent: #ef4444;
-      --accent-soft: rgba(239, 68, 68, 0.14);
-      --code-bg: #0d1017;
+      --accent-2: #f97316;
+      --code-bg: #0a0d14;
       --green: #22c55e;
+      --blue: #60a5fa;
+      --purple: #c084fc;
+      --yellow: #fbbf24;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
       color: var(--text);
-      line-height: 1.65;
+      line-height: 1.7;
       display: flex;
       min-height: 100vh;
     }
     aside {
-      width: 260px;
-      background: var(--surface);
+      width: 280px;
+      background: rgba(12, 15, 23, 0.92);
+      backdrop-filter: blur(14px);
       border-right: 1px solid var(--border);
-      padding: 24px 18px;
+      padding: 28px 20px;
       position: sticky;
       top: 0;
       height: 100vh;
@@ -39,196 +50,385 @@
     }
     .brand {
       font-weight: 800;
-      font-size: 1.15rem;
+      font-size: 1.2rem;
       letter-spacing: -0.02em;
       display: flex;
       align-items: center;
       gap: 10px;
       margin-bottom: 6px;
     }
+    .logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 12px var(--accent);
+    }
     .badge {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       padding: 2px 8px;
       border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
       font-weight: 600;
     }
     .author {
-      font-size: 0.82rem;
+      font-size: 0.83rem;
       color: var(--muted);
-      margin-bottom: 22px;
+      margin-bottom: 18px;
+    }
+    .nav-group {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin: 18px 0 6px 10px;
+      font-weight: 700;
     }
     nav a {
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       color: var(--muted);
       text-decoration: none;
-      padding: 7px 10px;
-      border-radius: 6px;
-      font-size: 0.92rem;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 0.9rem;
       margin-bottom: 2px;
+      transition: all 0.15s ease;
     }
-    nav a:hover {
-      background: rgba(255, 255, 255, 0.05);
+    nav a:hover, nav a.active {
+      background: rgba(255, 255, 255, 0.06);
       color: var(--text);
+    }
+    nav a.active {
+      border-left: 2px solid var(--accent);
+    }
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 22px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .gh-btn:hover {
+      border-color: var(--border-hover);
+      background: rgba(239, 68, 68, 0.12);
     }
     main {
       flex: 1;
-      max-width: 900px;
-      padding: 44px 48px 80px;
+      max-width: 960px;
+      padding: 52px 56px 96px;
     }
-    h1 { font-size: 2.2rem; margin: 0 0 12px; letter-spacing: -0.03em; }
+    .hero {
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 34px;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .pill {
+      font-size: 0.76rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+    .pill.ok {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+    h1 {
+      font-size: 2.8rem;
+      margin: 0 0 12px;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #ffffff 30%, #fca5a5 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
     h2 {
-      font-size: 1.45rem;
-      margin: 44px 0 12px;
+      font-size: 1.5rem;
+      margin: 48px 0 14px;
       padding-bottom: 8px;
       border-bottom: 1px solid var(--border);
+      letter-spacing: -0.02em;
     }
-    h3 { font-size: 1.1rem; margin: 24px 0 8px; color: #f3f6fc; }
-    p, li { color: #cfd6e4; }
-    .lead { font-size: 1.08rem; color: var(--muted); margin-bottom: 28px; }
+    p, li { color: #cbd5e1; }
+    .lead { font-size: 1.12rem; color: var(--muted); max-width: 720px; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
-      margin: 22px 0;
+      margin: 26px 0;
     }
     .card {
       background: var(--surface);
+      backdrop-filter: blur(10px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 18px;
+      border-radius: 12px;
+      padding: 18px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
-    .card strong { display: block; margin-bottom: 4px; color: var(--text); }
-    .card span { font-size: 0.9rem; color: var(--muted); }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-hover);
+    }
+    .card-icon { font-size: 1.25rem; margin-bottom: 8px; }
+    .card strong { display: block; margin-bottom: 4px; color: var(--text); font-size: 0.98rem; }
+    .card span { font-size: 0.88rem; color: var(--muted); line-height: 1.45; display: block; }
+    .code-wrap {
+      position: relative;
+      margin: 14px 0;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--border-hover); }
     pre {
       background: var(--code-bg);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
+      border-radius: 10px;
+      padding: 18px;
       overflow-x: auto;
-      position: relative;
-      font-size: 0.88rem;
-      line-height: 1.5;
+      font-size: 0.87rem;
+      line-height: 1.55;
+      margin: 0;
     }
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       color: #e2e8f0;
     }
     p code, li code, td code {
-      background: rgba(255,255,255,0.06);
+      background: rgba(255, 255, 255, 0.07);
       padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 0.86em;
+      border-radius: 5px;
+      font-size: 0.85em;
+      color: #f8fafc;
     }
+    .kw { color: var(--purple); }
+    .ty { color: var(--yellow); }
+    .fn { color: var(--blue); }
+    .st { color: #86efac; }
+    .cm { color: #64748b; font-style: italic; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
     table {
       width: 100%;
       border-collapse: collapse;
       margin: 16px 0;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
+      background: var(--surface);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
     }
     th, td {
       text-align: left;
-      padding: 10px 12px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-weight: 600; }
-    .ok { color: var(--green); font-weight: 600; }
-    @media (max-width: 860px) {
+    th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,0.03); }
+    tr:last-child td { border-bottom: none; }
+    @media (max-width: 900px) {
       body { flex-direction: column; }
       aside { width: 100%; height: auto; position: static; }
-      main { padding: 28px 20px 60px; }
+      main { padding: 32px 20px 60px; }
+      h1 { font-size: 2.1rem; }
     }
   </style>
 </head>
 <body>
   <aside>
-    <div class="brand">lavalink.blood <span class="badge">v0.1.0</span></div>
+    <div class="brand"><span class="logo-dot"></span> lavalink.blood <span class="badge">v0.1.0</span></div>
     <div class="author">By Ronkit Roy</div>
     <nav>
-      <a href="#overview">Overview</a>
+      <div class="nav-group">Getting Started</div>
+      <a href="#overview" class="active">Overview</a>
       <a href="#install">Installation</a>
       <a href="#quickstart">Quick Start</a>
+      <div class="nav-group">Core Features</div>
       <a href="#cluster">Multi-Node &amp; Failover</a>
       <a href="#queue">Queue Engine</a>
       <a href="#filters">Audio Filters</a>
       <a href="#rest">REST v4 &amp; Gateway</a>
+      <div class="nav-group">Quality &amp; Testing</div>
       <a href="#testing">Zero-Socket Testing</a>
     </nav>
+    <a class="gh-btn" href="https://github.com/unix-in/lavalink.blood" target="_blank" rel="noreferrer">
+      View on GitHub &rarr;
+    </a>
   </aside>
 
   <main>
-    <section id="overview">
+    <section class="hero" id="overview">
+      <div class="pill-row">
+        <span class="pill ok">&#10003; Blood v0.0.26 Verified</span>
+        <span class="pill ok">&#10003; 9/9 Tests Passing</span>
+        <span class="pill">Lavalink v4</span>
+        <span class="pill">MIT License</span>
+      </div>
       <h1>lavalink.blood</h1>
       <p class="lead">
-        An industry-grade <strong>Lavalink v4</strong> client, multi-node load balancer, and audio queue engine
-        for the <a href="https://blood-lang.org" style="color:#ef4444;">Blood</a> programming language.
+        An industry-grade <strong>Lavalink v4</strong> client, weighted multi-node load balancer, and deterministic
+        audio queue engine for the <a href="https://blood-lang.org" style="color:#fca5a5;">Blood</a> programming language.
       </p>
 
       <div class="grid">
         <div class="card">
+          <div class="card-icon">&#9889;</div>
           <strong>Complete Lavalink v4</strong>
-          <span>REST API, Gateway WebSocket events, session resuming, and voice state sync.</span>
+          <span>REST API, Gateway WebSocket events, session resuming, and Discord voice state sync.</span>
         </div>
         <div class="card">
-          <strong>Multi-Node Load Balancer</strong>
+          <div class="card-icon">&#127760;</div>
+          <strong>Multi-Node Failover</strong>
           <span>Weighted penalty scoring (CPU, players, frame deficit) with automatic guild failover.</span>
         </div>
         <div class="card">
+          <div class="card-icon">&#127925;</div>
           <strong>Deterministic Queue</strong>
           <span>Track/Queue loop modes, history, Fisher-Yates shuffle, dedupe, and safe bounds errors.</span>
         </div>
         <div class="card">
+          <div class="card-icon">&#129514;</div>
           <strong>Effect-Tracked I/O</strong>
-          <span>Powered by Blood's <code>LavalinkTransport</code> service for in-memory mock testing.</span>
+          <span>Swappable <code>LavalinkTransport</code> service for zero-socket in-memory testing.</span>
         </div>
       </div>
     </section>
 
     <section id="install">
       <h2>Installation</h2>
-      <p>Add <code>lavalink.blood</code> directly from GitHub using the Blood package manager:</p>
-      <pre><code>blood pkg add github:unix-in/lavalink.blood@v0.1.0
+      <p>Install directly from GitHub using the Blood package manager:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>blood pkg add github:unix-in/lavalink.blood@v0.1.0
 blood pkg lock</code></pre>
-      <p>Or declare it in your <code>package.blood</code>:</p>
-      <pre><code>deps: [
+      </div>
+      <p>Or declare it in your <code>package.blood</code> manifest:</p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>deps: [
     Dep {
-        name: "lavalink"
-        source: .Git { url: "https://github.com/unix-in/lavalink.blood.git", tag: "v0.1.0" }
+        name: <span class="st">"lavalink"</span>
+        source: .Git { url: <span class="st">"https://github.com/unix-in/lavalink.blood.git"</span>, tag: <span class="st">"v0.1.0"</span> }
         caps: [.Clock, .Net, .Random, .Scheduler]
     }
 ]</code></pre>
+      </div>
     </section>
 
     <section id="quickstart">
-      <h2>Quick Start</h2>
-      <pre><code>pub fn play_song(bot_id: str, guild_id: str, user_id: str) needs { lavalink.LavalinkTransport } fails { lavalink.LavalinkError } {
-    let cfg = lavalink.NodeConfig.new("127.0.0.1", 2333, "youshallnotpass", bot_id, false)?
-    let client = lavalink.LavalinkClient.new(cfg)
+      <h2>Quick Start &amp; Examples</h2>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(event, 'tab-play')">Play &amp; Search</button>
+        <button class="tab-btn" onclick="switchTab(event, 'tab-voice')">Discord Voice Sync</button>
+        <button class="tab-btn" onclick="switchTab(event, 'tab-events')">Event Loop</button>
+      </div>
 
-    // Search YouTube and enqueue the top match in one call
-    let added = client.resolve_and_enqueue(guild_id, "ytsearch:daft punk", user_id)?
-    if added &gt; 0 {
-        let _ = client.play_next(guild_id)?
+      <div id="tab-play" class="tab-panel active">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <pre><code><span class="kw">pub fn</span> <span class="fn">play_song</span>(bot_id: <span class="ty">str</span>, guild_id: <span class="ty">str</span>, user_id: <span class="ty">str</span>)
+    <span class="kw">needs</span> { lavalink.<span class="ty">LavalinkTransport</span> }
+    <span class="kw">fails</span> { lavalink.<span class="ty">LavalinkError</span> }
+{
+    <span class="kw">let</span> cfg = lavalink.<span class="ty">NodeConfig</span>.<span class="fn">new</span>(<span class="st">"127.0.0.1"</span>, 2333, <span class="st">"youshallnotpass"</span>, bot_id, <span class="kw">false</span>)?
+    <span class="kw">let</span> client = lavalink.<span class="ty">LavalinkClient</span>.<span class="fn">new</span>(cfg)
+
+    <span class="cm">// Resolves tracks, playlists, or searches and enqueues in one call</span>
+    <span class="kw">let</span> added = client.<span class="fn">resolve_and_enqueue</span>(guild_id, <span class="st">"ytsearch:daft punk"</span>, user_id)?
+    <span class="kw">if</span> added &gt; 0 {
+        <span class="kw">let</span> _ = client.<span class="fn">play_next</span>(guild_id)?
     }
 }</code></pre>
+        </div>
+      </div>
+
+      <div id="tab-voice" class="tab-panel">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <pre><code><span class="cm">// Forward Discord Gateway VOICE_STATE_UPDATE &amp; VOICE_SERVER_UPDATE</span>
+<span class="kw">let</span> _ = client.<span class="fn">on_voice_state_update</span>(guild_id, discord_session_id, .Some(channel_id))?
+<span class="kw">let</span> _ = client.<span class="fn">on_voice_server_update</span>(guild_id, voice_token, voice_endpoint)?</code></pre>
+        </div>
+      </div>
+
+      <div id="tab-events" class="tab-panel">
+        <div class="code-wrap">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <pre><code><span class="kw">while</span> client.<span class="fn">gateway</span>().<span class="fn">poll_event</span>()? <span class="kw">is</span> .Some(ev) {
+    <span class="cm">// Automatically updates node stats and advances queue on TrackEnd</span>
+    client.<span class="fn">handle_event</span>(ev)?
+}</code></pre>
+        </div>
+      </div>
     </section>
 
     <section id="cluster">
       <h2>Multi-Node Load Balancing &amp; Failover</h2>
       <p>
-        <code>NodePool</code> scores nodes using Lavalink's penalty formula (playing players, Lavalink CPU,
+        <code>NodePool</code> scores nodes using Lavalink's weighted penalty formula (playing players, Lavalink CPU,
         system CPU, nulled frames, and frame deficit) and automatically routes or fails over guilds:
       </p>
-      <pre><code>let pool = lavalink.NodePool.new()
-pool.add_node("us-east", cfg_us)?
-pool.add_node("eu-west", cfg_eu)?
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code><span class="kw">let</span> pool = lavalink.<span class="ty">NodePool</span>.<span class="fn">new</span>()
+pool.<span class="fn">add_node</span>(<span class="st">"us-east"</span>, cfg_us)?
+pool.<span class="fn">add_node</span>(<span class="st">"eu-west"</span>, cfg_eu)?
 
-// Route a guild to the healthiest, lowest-penalty node
-let node_name = pool.route_guild("123456789012345678")?
-
-// If a node drops, fail over to the best remaining node
-let backup = pool.failover_guild("123456789012345678", node_name)?</code></pre>
+<span class="kw">let</span> chosen = pool.<span class="fn">route_guild</span>(<span class="st">"123456789012345678"</span>)?
+<span class="kw">let</span> backup = pool.<span class="fn">failover_guild</span>(<span class="st">"123456789012345678"</span>, chosen)?</code></pre>
+      </div>
     </section>
 
     <section id="queue">
@@ -250,11 +450,14 @@ let backup = pool.failover_guild("123456789012345678", node_name)?</code></pre>
 
     <section id="filters">
       <h2>Audio Filters &amp; Presets</h2>
-      <p>All filter values are validated before hitting Lavalink (e.g. volume <code>0.0..=5.0</code>, EQ band <code>0..=14</code>, gain <code>-0.25..=1.0</code>).</p>
-      <pre><code>client.set_filters(guild_id, lavalink.Filters.nightcore())?
-client.set_filters(guild_id, lavalink.Filters.bass_boost())?
-client.set_filters(guild_id, lavalink.Filters.eight_d())?
-client.set_filters(guild_id, lavalink.Filters.empty())? // Reset all filters</code></pre>
+      <p>All filter values are validated before hitting Lavalink (volume <code>0.0..=5.0</code>, EQ band <code>0..=14</code>, gain <code>-0.25..=1.0</code>).</p>
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">nightcore</span>())?
+client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">bass_boost</span>())?
+client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">eight_d</span>())?
+client.<span class="fn">set_filters</span>(guild_id, lavalink.<span class="ty">Filters</span>.<span class="fn">empty</span>())?</code></pre>
+      </div>
     </section>
 
     <section id="rest">
@@ -263,18 +466,36 @@ client.set_filters(guild_id, lavalink.Filters.empty())? // Reset all filters</co
         <code>RestClient</code> covers <code>/version</code>, <code>/v4/info</code>, <code>/v4/stats</code>,
         <code>/v4/loadtracks</code>, <code>/v4/decodetrack</code>, <code>/v4/decodetracks</code>,
         <code>/v4/sessions/{id}/players</code>, and <code>/v4/sessions/{id}</code>.
-        <code>GatewaySession</code> parses all Lavalink v4 opcodes (<code>ready</code>, <code>playerUpdate</code>,
-        <code>stats</code>, <code>event</code>) and automatically attaches <code>Session-Id</code> on reconnects.
+        <code>GatewaySession</code> parses all Lavalink v4 opcodes with zero-copy <code>std.json.Cursor</code>
+        and automatically attaches <code>Session-Id</code> on reconnects.
       </p>
     </section>
 
     <section id="testing">
       <h2>Zero-Socket Testing</h2>
       <p>Swap <code>lavalink.LavalinkTransport</code> in any test with <code>provide { MockTransport }</code>:</p>
-      <pre><code>blood check
+      <div class="code-wrap">
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+        <pre><code>blood check
 blood test --engine vm</code></pre>
-      <p class="ok">All 9 unit &amp; integration tests pass on Blood v0.0.26.</p>
+      </div>
     </section>
   </main>
+
+  <script>
+    function copyCode(btn) {
+      const code = btn.parentElement.querySelector('code').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        btn.innerText = 'Copied!';
+        setTimeout(() => { btn.innerText = 'Copy'; }, 1400);
+      });
+    }
+    function switchTab(e, id) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      e.target.classList.add('active');
+      document.getElementById(id).classList.add('active');
+    }
+  </script>
 </body>
 </html>
