@@ -1,0 +1,107 @@
+namespace lavalink
+
+/// Connection and authentication configuration for a Lavalink v4 node.
+@derive(Eq, Show)
+pub struct NodeConfig {
+    pub host: str,
+    pub port: u16,
+    pub password: str,
+    pub user_id: str,
+    pub secure: bool = false,
+    pub client_name: str = "lavalink.blood/0.1.0",
+    pub resume_timeout_secs: u64 = 60,
+}
+
+/// Creates and validates a new `NodeConfig`.
+pub fn NodeConfig.new(
+    host: str,
+    port: u16,
+    password: str,
+    user_id: str,
+    secure: bool,
+) -> NodeConfig fails { LavalinkError } {
+    let cfg = NodeConfig {
+        host: host.clone(),
+        port: port,
+        password: password.clone(),
+        user_id: user_id.clone(),
+        secure: secure,
+    }
+    cfg.validate()?
+    cfg
+}
+
+/// Validates required fields and port bounds.
+pub fn NodeConfig.validate(cfg: NodeConfig) -> () fails { LavalinkError } {
+    if cfg.host.is_empty() {
+        fail LavalinkError.InvalidConfig {
+            field: "host",
+            reason: "host must not be empty",
+        }
+    }
+    if cfg.port == 0 {
+        fail LavalinkError.InvalidConfig {
+            field: "port",
+            reason: "port must be in 1..=65535",
+        }
+    }
+    if cfg.password.is_empty() {
+        fail LavalinkError.InvalidConfig {
+            field: "password",
+            reason: "password must not be empty",
+        }
+    }
+    if cfg.user_id.is_empty() {
+        fail LavalinkError.InvalidConfig {
+            field: "user_id",
+            reason: "Discord bot user_id must not be empty",
+        }
+    }
+}
+
+/// Base HTTP(S) URL for Lavalink v4 REST requests.
+pub fn NodeConfig.rest_base_url(cfg: NodeConfig) -> str {
+    let scheme = if cfg.secure { "https" } else { "http" }
+    "$scheme://${cfg.host}:${cfg.port}"
+}
+
+/// WebSocket URL for the Lavalink v4 Gateway endpoint.
+pub fn NodeConfig.ws_url(cfg: NodeConfig) -> str {
+    let scheme = if cfg.secure { "wss" } else { "ws" }
+    "$scheme://${cfg.host}:${cfg.port}/v4/websocket"
+}
+
+/// HTTP methods used by the Lavalink v4 REST API.
+@derive(Copy, Eq, Show)
+pub enum HttpMethod {
+    Get,
+    Post,
+    Patch,
+    Delete,
+}
+
+/// Transport-level HTTP request.
+@derive(Eq, Show)
+pub struct HttpRequest {
+    pub method: HttpMethod,
+    pub url: str,
+    pub headers: Map<str, str>,
+    pub body: Option<str> = .None,
+}
+
+/// Transport-level HTTP response.
+@derive(Eq, Show)
+pub struct HttpResponse {
+    pub status: u16,
+    pub body: str,
+}
+
+/// Service abstracting HTTP REST and WebSocket I/O.
+///
+/// Tests can swap in an in-memory `layer` via `provide { ... }` without opening real sockets.
+pub service LavalinkTransport {
+    fn send_http(req: HttpRequest) -> HttpResponse fails { LavalinkError };
+    fn ws_connect(url: str, headers: Map<str, str>) -> u64 fails { LavalinkError };
+    fn ws_recv(conn_id: u64) -> Option<str> fails { LavalinkError };
+    fn ws_close(conn_id: u64) -> ();
+}

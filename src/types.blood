@@ -1,0 +1,430 @@
+namespace lavalink
+
+/// Metadata describing an audio track returned by Lavalink v4.
+@derive(std.Json, Eq, Show)
+pub struct TrackInfo {
+    pub identifier: str,
+    pub is_seekable: bool,
+    pub author: str,
+    pub length: u64,
+    pub is_stream: bool,
+    pub position: u64,
+    pub title: str,
+    pub uri: Option<str> = .None,
+    pub artwork_url: Option<str> = .None,
+    pub isrc: Option<str> = .None,
+    pub source_name: str,
+}
+
+/// A decoded/encoded Lavalink v4 track.
+@derive(std.Json, Eq, Show)
+pub struct Track {
+    pub encoded: str,
+    pub info: TrackInfo,
+}
+
+/// Metadata for a loaded playlist.
+@derive(std.Json, Eq, Show)
+pub struct PlaylistInfo {
+    pub name: str,
+    pub selected_track: i64,
+}
+
+/// Playlist data returned when loadType is "playlist".
+@derive(std.Json, Eq, Show)
+pub struct PlaylistData {
+    pub info: PlaylistInfo,
+    pub tracks: Vec<Track>,
+}
+
+/// Severity of a track playback or load exception.
+@derive(std.Json, Copy, Eq, Show)
+pub enum Severity {
+    Common,
+    Suspicious,
+    Fault,
+}
+
+/// Exception details emitted by Lavalink on load failure or TrackExceptionEvent.
+@derive(std.Json, Eq, Show)
+pub struct Exception {
+    pub message: Option<str> = .None,
+    pub severity: Severity,
+    pub cause: str,
+    pub cause_stack_trace: Option<str> = .None,
+}
+
+/// Normalized result of `/v4/loadtracks`.
+@derive(Eq, Show)
+pub enum LoadResult {
+    TrackLoaded(Track),
+    PlaylistLoaded(PlaylistData),
+    SearchResult(Vec<Track>),
+    Empty,
+    Error(Exception),
+}
+
+/// Discord voice connection details forwarded from VOICE_SERVER_UPDATE and VOICE_STATE_UPDATE.
+@derive(std.Json, Eq, Show)
+pub struct VoiceState {
+    pub token: str,
+    pub endpoint: str,
+    pub session_id: str,
+    pub channel_id: Option<str> = .None,
+}
+
+/// Real-time playback state of a guild player.
+@derive(std.Json, Copy, Eq, Show)
+pub struct PlayerState {
+    pub time: u64,
+    pub position: u64,
+    pub connected: bool,
+    pub ping: i64,
+}
+
+/// Single equalizer band (band 0..=14, gain -0.25..=1.0).
+@derive(std.Json, Copy, Eq, Show)
+pub struct EqualizerBand {
+    pub band: u8,
+    pub gain: f64,
+}
+
+/// Karaoke filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct KaraokeFilter {
+    pub level: Option<f64> = .None,
+    pub mono_level: Option<f64> = .None,
+    pub filter_band: Option<f64> = .None,
+    pub filter_width: Option<f64> = .None,
+}
+
+/// Timescale (speed, pitch, playback rate) filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct TimescaleFilter {
+    pub speed: Option<f64> = .None,
+    pub pitch: Option<f64> = .None,
+    pub rate: Option<f64> = .None,
+}
+
+/// Tremolo (volume oscillation) filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct TremoloFilter {
+    pub frequency: Option<f64> = .None,
+    pub depth: Option<f64> = .None,
+}
+
+/// Vibrato (pitch oscillation) filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct VibratoFilter {
+    pub frequency: Option<f64> = .None,
+    pub depth: Option<f64> = .None,
+}
+
+/// 8D audio rotation filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct RotationFilter {
+    pub rotation_hz: Option<f64> = .None,
+}
+
+/// Distortion filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct DistortionFilter {
+    pub sin_offset: Option<f64> = .None,
+    pub sin_scale: Option<f64> = .None,
+    pub cos_offset: Option<f64> = .None,
+    pub cos_scale: Option<f64> = .None,
+    pub tan_offset: Option<f64> = .None,
+    pub tan_scale: Option<f64> = .None,
+    pub offset: Option<f64> = .None,
+    pub scale: Option<f64> = .None,
+}
+
+/// Stereo channel mixing filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct ChannelMixFilter {
+    pub left_to_left: Option<f64> = .None,
+    pub left_to_right: Option<f64> = .None,
+    pub right_to_left: Option<f64> = .None,
+    pub right_to_right: Option<f64> = .None,
+}
+
+/// Low-pass filter configuration.
+@derive(std.Json, Copy, Eq, Show)
+pub struct LowPassFilter {
+    pub smoothing: Option<f64> = .None,
+}
+
+/// Complete Lavalink v4 audio filters object.
+@derive(std.Json, Eq, Show)
+pub struct Filters {
+    pub volume: Option<f64> = .None,
+    pub equalizer: Option<Vec<EqualizerBand>> = .None,
+    pub karaoke: Option<KaraokeFilter> = .None,
+    pub timescale: Option<TimescaleFilter> = .None,
+    pub tremolo: Option<TremoloFilter> = .None,
+    pub vibrato: Option<VibratoFilter> = .None,
+    pub rotation: Option<RotationFilter> = .None,
+    pub distortion: Option<DistortionFilter> = .None,
+    pub channel_mix: Option<ChannelMixFilter> = .None,
+    pub low_pass: Option<LowPassFilter> = .None,
+}
+
+/// Creates an empty filter set (resets all active filters when sent to Lavalink).
+pub fn Filters.empty() -> Filters {
+    Filters {}
+}
+
+/// Validates that filter parameters are within Lavalink v4 documented bounds.
+pub fn Filters.validate(f: Filters) -> () fails { LavalinkError } {
+    if f.volume is .Some(vol) {
+        if vol < 0.0 || vol > 5.0 {
+            fail LavalinkError.InvalidConfig {
+                field: "filters.volume",
+                reason: "volume must be between 0.0 and 5.0",
+            }
+        }
+    }
+    if f.equalizer is .Some(bands) {
+        for band in bands {
+            if band.band > 14 {
+                fail LavalinkError.InvalidConfig {
+                    field: "filters.equalizer.band",
+                    reason: "band index must be in 0..=14",
+                }
+            }
+            if band.gain < -0.25 || band.gain > 1.0 {
+                fail LavalinkError.InvalidConfig {
+                    field: "filters.equalizer.gain",
+                    reason: "gain must be between -0.25 and 1.0",
+                }
+            }
+        }
+    }
+    if f.timescale is .Some(ts) {
+        if ts.speed is .Some(s) && s <= 0.0 {
+            fail LavalinkError.InvalidConfig {
+                field: "filters.timescale.speed",
+                reason: "speed must be > 0.0",
+            }
+        }
+        if ts.pitch is .Some(p) && p <= 0.0 {
+            fail LavalinkError.InvalidConfig {
+                field: "filters.timescale.pitch",
+                reason: "pitch must be > 0.0",
+            }
+        }
+        if ts.rate is .Some(r) && r <= 0.0 {
+            fail LavalinkError.InvalidConfig {
+                field: "filters.timescale.rate",
+                reason: "rate must be > 0.0",
+            }
+        }
+    }
+}
+
+/// Preset: Nightcore (1.25x speed & pitch).
+pub fn Filters.nightcore() -> Filters {
+    Filters {
+        timescale: .Some(TimescaleFilter {
+            speed: .Some(1.25),
+            pitch: .Some(1.25),
+            rate: .Some(1.0),
+        }),
+    }
+}
+
+/// Preset: Bass boost (boosts bands 0..=2).
+pub fn Filters.bass_boost() -> Filters {
+    Filters {
+        equalizer: .Some([
+            EqualizerBand { band: 0, gain: 0.25 },
+            EqualizerBand { band: 1, gain: 0.20 },
+            EqualizerBand { band: 2, gain: 0.12 },
+        ]),
+    }
+}
+
+/// Preset: 8D rotating spatial audio.
+pub fn Filters.eight_d() -> Filters {
+    Filters {
+        rotation: .Some(RotationFilter { rotation_hz: .Some(0.2) }),
+    }
+}
+
+/// Guild player state returned by Lavalink v4.
+@derive(std.Json, Eq, Show)
+pub struct Player {
+    pub guild_id: str,
+    pub track: Option<Track> = .None,
+    pub volume: u16,
+    pub paused: bool,
+    pub state: PlayerState,
+    pub voice: VoiceState,
+    pub filters: Filters,
+}
+
+/// Track payload for `UpdatePlayerRequest`.
+@derive(std.Json, Eq, Show)
+pub struct UpdatePlayerTrack {
+    pub encoded: Option<str> = .None,
+    pub identifier: Option<str> = .None,
+}
+
+/// Request body for `PATCH /v4/sessions/{sessionId}/players/{guildId}`.
+@derive(std.Json, Eq, Show)
+pub struct UpdatePlayerRequest {
+    pub track: Option<UpdatePlayerTrack> = .None,
+    pub position: Option<u64> = .None,
+    pub end_time: Option<u64> = .None,
+    pub volume: Option<u16> = .None,
+    pub paused: Option<bool> = .None,
+    pub filters: Option<Filters> = .None,
+    pub voice: Option<VoiceState> = .None,
+}
+
+/// Creates an empty player update request.
+pub fn UpdatePlayerRequest.empty() -> UpdatePlayerRequest {
+    UpdatePlayerRequest {}
+}
+
+/// Builds a request to play a specific encoded track.
+pub fn UpdatePlayerRequest.play_encoded(encoded: str) -> UpdatePlayerRequest {
+    UpdatePlayerRequest {
+        track: .Some(UpdatePlayerTrack { encoded: .Some(encoded.clone()) }),
+    }
+}
+
+/// Builds a request to update the guild's Discord voice state.
+pub fn UpdatePlayerRequest.set_voice(voice: VoiceState) -> UpdatePlayerRequest {
+    UpdatePlayerRequest {
+        voice: .Some(voice.clone()),
+    }
+}
+
+/// Session configuration returned by `PATCH /v4/sessions/{sessionId}`.
+@derive(std.Json, Copy, Eq, Show)
+pub struct Session {
+    pub resuming: bool,
+    pub timeout: u64,
+}
+
+/// Request body for `PATCH /v4/sessions/{sessionId}`.
+@derive(std.Json, Copy, Eq, Show)
+pub struct UpdateSessionRequest {
+    pub resuming: Option<bool> = .None,
+    pub timeout: Option<u64> = .None,
+}
+
+/// Lavalink server memory statistics.
+@derive(std.Json, Copy, Eq, Show)
+pub struct MemoryStats {
+    pub free: u64,
+    pub used: u64,
+    pub allocated: u64,
+    pub reservable: u64,
+}
+
+/// Lavalink server CPU statistics.
+@derive(std.Json, Copy, Eq, Show)
+pub struct CpuStats {
+    pub cores: u32,
+    pub system_load: f64,
+    pub lavalink_load: f64,
+}
+
+/// Lavalink audio frame statistics.
+@derive(std.Json, Copy, Eq, Show)
+pub struct FrameStats {
+    pub sent: u64,
+    pub nulled: u64,
+    pub deficit: i64,
+}
+
+/// Lavalink node statistics (`/v4/stats` and `stats` gateway op).
+@derive(std.Json, Copy, Eq, Show)
+pub struct Stats {
+    pub players: u32,
+    pub playing_players: u32,
+    pub uptime: u64,
+    pub memory: MemoryStats,
+    pub cpu: CpuStats,
+    pub frame_stats: Option<FrameStats> = .None,
+}
+
+/// Lavalink server version information (`/v4/info`).
+@derive(std.Json, Eq, Show)
+pub struct VersionInfo {
+    pub semver: str,
+    pub major: u32,
+    pub minor: u32,
+    pub patch: u32,
+    pub pre_release: Option<str> = .None,
+    pub build: Option<str> = .None,
+}
+
+/// Lavalink server info (`/v4/info`).
+@derive(std.Json, Eq, Show)
+pub struct Info {
+    pub version: VersionInfo,
+    pub build_time: u64,
+    pub source_managers: Vec<str>,
+    pub filters: Vec<str>,
+}
+
+/// Reason a track stopped playing in `TrackEndEvent`.
+@derive(Copy, Eq, Show)
+pub enum TrackEndReason {
+    Finished,
+    LoadFailed,
+    Stopped,
+    Replaced,
+    Cleanup,
+}
+
+/// Returns true if the player should advance to the next queued track.
+pub fn TrackEndReason.may_start_next(r: TrackEndReason) -> bool {
+    match r {
+        .Finished => true,
+        .LoadFailed => true,
+        _ => false,
+    }
+}
+
+/// Typed Lavalink v4 Gateway WebSocket events.
+@derive(Eq, Show)
+pub enum GatewayEvent {
+    Ready {
+        resumed: bool,
+        session_id: str,
+    },
+    PlayerUpdate {
+        guild_id: str,
+        state: PlayerState,
+    },
+    Stats(Stats),
+    TrackStart {
+        guild_id: str,
+        track: Track,
+    },
+    TrackEnd {
+        guild_id: str,
+        track: Track,
+        reason: TrackEndReason,
+    },
+    TrackException {
+        guild_id: str,
+        track: Track,
+        exception: Exception,
+    },
+    TrackStuck {
+        guild_id: str,
+        track: Track,
+        threshold_ms: u64,
+    },
+    WebSocketClosed {
+        guild_id: str,
+        code: u16,
+        reason: str,
+        by_remote: bool,
+    },
+}

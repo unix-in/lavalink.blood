@@ -1,0 +1,202 @@
+namespace lavalink
+
+/// Exponential backoff policy for WebSocket reconnects.
+@derive(Copy, Eq, Show)
+pub struct BackoffPolicy {
+    pub initial_ms: u64 = 500,
+    pub max_ms: u64 = 30000,
+    pub factor: u64 = 2,
+}
+
+/// Industry-standard default: 500ms initial, 30s cap, 2x multiplier.
+pub fn BackoffPolicy.default() -> BackoffPolicy {
+    BackoffPolicy {}
+}
+
+/// Computes bounded delay in milliseconds for a given zero-based retry `attempt`.
+pub fn BackoffPolicy.delay_ms(b: BackoffPolicy, attempt: u64) -> u64 {
+    let delay = b.initial_ms
+    let i: u64 = 0
+    while i < attempt && delay < b.max_ms {
+        delay *= b.factor
+        if delay > b.max_ms {
+            return b.max_ms
+        }
+        i += 1
+    }
+    if delay > b.max_ms { b.max_ms } else { delay }
+}
+
+/// Manages a Lavalink v4 Gateway WebSocket session and event parsing.
+pub struct GatewaySession {
+    config: NodeConfig,
+    session_id: Option<str> = .None,
+    conn_id: Option<u64> = .None,
+    reconnect_attempts: u64 = 0,
+    backoff: BackoffPolicy = BackoffPolicy.default(),
+}
+
+/// Creates a new disconnected `GatewaySession`.
+pub fn GatewaySession.new(config: NodeConfig) -> GatewaySession {
+    GatewaySession { config: config.clone() }
+}
+
+/// Returns the active Lavalink `Session-Id` if `Ready` has been received.
+pub fn GatewaySession.session_id(g: GatewaySession) -> Option<str> {
+    g.session_id.clone()
+}
+
+/// Builds the WebSocket handshake headers, including `Session-Id` when resuming.
+pub fn GatewaySession.handshake_headers(g: GatewaySession) -> Map<str, str> {
+    let headers: Map<str, str> = Map.new()
+    headers.insert("Authorization", g.config.password.clone())
+    headers.insert("User-Id", g.config.user_id.clone())
+    headers.insert("Client-Name", g.config.client_name.clone())
+    if g.session_id is .Some(sid) {
+        headers.insert("Session-Id", sid.clone())
+    }
+    headers
+}
+
+/// Opens the WebSocket connection to `/v4/websocket`.
+pub fn GatewaySession.connect(mut g: GatewaySession) -> () needs { LavalinkTransport } fails { LavalinkError } {
+    let headers = g.handshake_headers()
+    let id = LavalinkTransport.ws_connect(g.config.ws_url(), headers)?
+    g.conn_id = .Some(id)
+}
+
+/// Closes the active WebSocket connection if open.
+pub fn GatewaySession.disconnect(mut g: GatewaySession) -> () needs { LavalinkTransport } {
+    if g.conn_id is .Some(id) {
+        LavalinkTransport.ws_close(id)
+        g.conn_id = .None
+    }
+}
+
+/// Returns the next reconnect backoff delay and increments the attempt counter.
+pub fn GatewaySession.next_backoff_ms(mut g: GatewaySession) -> u64 {
+    let delay = g.backoff.delay_ms(g.reconnect_attempts)
+    g.reconnect_attempts += 1
+    delay
+}
+
+/// Resets reconnect backoff after a healthy `Ready` handshake.
+pub fn GatewaySession.reset_backoff(mut g: GatewaySession) -> () {
+    g.reconnect_attempts = 0
+}
+
+/// Polls one raw frame from the WebSocket and parses it into a typed `GatewayEvent`.
+pub fn GatewaySession.poll_event(
+    mut g: GatewaySession,
+) -> Option<GatewayEvent> needs { LavalinkTransport } fails { LavalinkError } {
+    let .Some(cid) = g.conn_id else { return .None }
+    let .Some(raw) = LavalinkTransport.ws_recv(cid)? else { return .None }
+    let ev = GatewaySession.parse_event(raw)?
+    if ev is .Ready { session_id, .. } {
+        g.session_id = .Some(session_id.clone())
+        g.reset_backoff()
+    }
+    .Some(ev)
+}
+
+priv fn cursor_err(ctx: str, err: std.json.Bad) -> LavalinkError {
+    LavalinkError.JsonDecode {
+        context: ctx.clone(),
+        detail: err.format(),
+    }
+}
+
+/// Parses a raw Lavalink v4 Gateway JSON message into a typed `GatewayEvent`.
+pub fn GatewaySession.parse_event(raw: str) -> GatewayEvent fails { LavalinkError } {
+    let raw_bytes = std.bytes.of_str(raw)
+    let cur = std.json.Cursor.new(raw_bytes.view_of())
+    let op = (cur.opt_str("op") catch { e => fail cursor_err("gateway.op", e) }) ?? fail LavalinkError.JsonDecode {
+        context: "gateway.op",
+        detail: "missing op",
+    }
+
+    match op {
+        "ready" => {
+            let resumed = cur.bool_or("resumed", false) catch { e => fail cursor_err("gateway.ready.resumed", e) }
+            let sid = (cur.opt_str("sessionId") catch { e => fail cursor_err("gateway.ready.sessionId", e) }) ?? fail LavalinkError.JsonDecode {
+                context: "gateway.ready",
+                detail: "missing sessionId",
+            }
+            .Ready { resumed: resumed, session_id: sid }
+        },
+        "playerUpdate" => {
+            let gid = (cur.opt_str("guildId") catch { e => fail cursor_err("gateway.playerUpdate.guildId", e) }) ?? fail LavalinkError.JsonDecode {
+                context: "gateway.playerUpdate",
+                detail: "missing guildId",
+            }
+            let st_cur = cur.field("state") catch { e => fail cursor_err("gateway.playerUpdate.state", e) }
+            let st = st_cur.decode<PlayerState>() catch { e => fail cursor_err("gateway.playerUpdate.state", e) }
+            .PlayerUpdate { guild_id: gid, state: st }
+        },
+        "stats" => {
+            let st = cur.decode<Stats>() catch { e => fail cursor_err("gateway.stats", e) }
+            .Stats(st)
+        },
+        "event" => parse_dispatch_event(cur)?,
+        other => fail LavalinkError.JsonDecode {
+            context: "gateway.op",
+            detail: "unknown op '$other'",
+        },
+    }
+}
+
+priv fn parse_dispatch_event(cur: std.json.Cursor) -> GatewayEvent fails { LavalinkError } {
+    let gid = (cur.opt_str("guildId") catch { e => fail cursor_err("gateway.event.guildId", e) }) ?? fail LavalinkError.JsonDecode {
+        context: "gateway.event",
+        detail: "missing guildId",
+    }
+    let kind = (cur.opt_str("type") catch { e => fail cursor_err("gateway.event.type", e) }) ?? fail LavalinkError.JsonDecode {
+        context: "gateway.event",
+        detail: "missing type",
+    }
+
+    match kind {
+        "TrackStartEvent" => {
+            let t_cur = cur.field("track") catch { e => fail cursor_err("TrackStartEvent.track", e) }
+            let t = t_cur.decode<Track>() catch { e => fail cursor_err("TrackStartEvent.track", e) }
+            .TrackStart { guild_id: gid, track: t }
+        },
+        "TrackEndEvent" => {
+            let t_cur = cur.field("track") catch { e => fail cursor_err("TrackEndEvent.track", e) }
+            let t = t_cur.decode<Track>() catch { e => fail cursor_err("TrackEndEvent.track", e) }
+            let reason_str = cur.str_or("reason", "stopped") catch { e => fail cursor_err("TrackEndEvent.reason", e) }
+            let reason: TrackEndReason = match reason_str {
+                "finished" => .Finished,
+                "loadFailed" => .LoadFailed,
+                "stopped" => .Stopped,
+                "replaced" => .Replaced,
+                "cleanup" => .Cleanup,
+                _ => .Stopped,
+            }
+            .TrackEnd { guild_id: gid, track: t, reason: reason }
+        },
+        "TrackExceptionEvent" => {
+            let t_cur = cur.field("track") catch { e => fail cursor_err("TrackExceptionEvent.track", e) }
+            let t = t_cur.decode<Track>() catch { e => fail cursor_err("TrackExceptionEvent.track", e) }
+            let e_cur = cur.field("exception") catch { e => fail cursor_err("TrackExceptionEvent.exception", e) }
+            let exc = e_cur.decode<Exception>() catch { e => fail cursor_err("TrackExceptionEvent.exception", e) }
+            .TrackException { guild_id: gid, track: t, exception: exc }
+        },
+        "TrackStuckEvent" => {
+            let t_cur = cur.field("track") catch { e => fail cursor_err("TrackStuckEvent.track", e) }
+            let t = t_cur.decode<Track>() catch { e => fail cursor_err("TrackStuckEvent.track", e) }
+            let thresh = cur.u64_or("thresholdMs", 0) catch { e => fail cursor_err("TrackStuckEvent.thresholdMs", e) }
+            .TrackStuck { guild_id: gid, track: t, threshold_ms: thresh }
+        },
+        "WebSocketClosedEvent" => {
+            let code = (cur.u64_or("code", 1000) catch { e => fail cursor_err("WebSocketClosedEvent.code", e) }).to_u16()
+            let reason = cur.str_or("reason", "") catch { e => fail cursor_err("WebSocketClosedEvent.reason", e) }
+            let by_remote = cur.bool_or("byRemote", false) catch { e => fail cursor_err("WebSocketClosedEvent.byRemote", e) }
+            .WebSocketClosed { guild_id: gid, code: code, reason: reason, by_remote: by_remote }
+        },
+        other => fail LavalinkError.JsonDecode {
+            context: "gateway.event.type",
+            detail: "unknown event type '$other'",
+        },
+    }
+}

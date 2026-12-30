@@ -1,0 +1,249 @@
+namespace lavalink
+
+/// Lavalink v4 REST API client.
+pub struct RestClient {
+    config: NodeConfig,
+}
+
+/// Creates a new `RestClient` bound to a validated `NodeConfig`.
+pub fn RestClient.new(config: NodeConfig) -> RestClient {
+    RestClient { config: config.clone() }
+}
+
+/// Percent-encodes query parameter values according to RFC 3986.
+pub fn RestClient.url_encode(input: str) -> str {
+    let out = ""
+    std.url.encode_component(mut out, input)
+    out
+}
+
+priv fn RestClient.default_headers(c: RestClient) -> Map<str, str> {
+    let headers: Map<str, str> = Map.new()
+    headers.insert("Authorization", c.config.password.clone())
+    headers.insert("Client-Name", c.config.client_name.clone())
+    headers.insert("Content-Type", "application/json")
+    headers
+}
+
+priv fn RestClient.execute(
+    c: RestClient,
+    method: HttpMethod,
+    path: str,
+    body: Option<str>,
+) -> str needs { LavalinkTransport } fails { LavalinkError } {
+    let url = "${c.config.rest_base_url()}$path"
+    let req = HttpRequest {
+        method: method,
+        url: url,
+        headers: c.default_headers(),
+        body: body.clone(),
+    }
+    let resp = LavalinkTransport.send_http(req)?
+    if resp.status >= 200 && resp.status < 300 {
+        resp.body
+    } else {
+        let msg = try {
+            let err_payload = std.json.decode<LavalinkRestError>(resp.body.clone())?
+            err_payload.message
+        } catch {
+            std.json.Bad { .. } => resp.body.clone(),
+        }
+        fail LavalinkError.HttpStatus {
+            status: resp.status,
+            message: msg,
+            path: path.clone(),
+        }
+    }
+}
+
+priv fn decode_json<T: std.Json>(context: str, raw: str) -> T fails { LavalinkError } {
+    std.json.decode<T>(raw) catch {
+        e => fail LavalinkError.JsonDecode {
+            context: context.clone(),
+            detail: e.format(),
+        },
+    }
+}
+
+/// `GET /version` — Returns the Lavalink server version string (plain text).
+pub fn RestClient.get_version(c: RestClient) -> str needs { LavalinkTransport } fails { LavalinkError } {
+    c.execute(.Get, "/version", .None)?
+}
+
+/// `GET /v4/info` — Returns Lavalink server capabilities, plugins, and source managers.
+pub fn RestClient.get_info(c: RestClient) -> Info needs { LavalinkTransport } fails { LavalinkError } {
+    let raw = c.execute(.Get, "/v4/info", .None)?
+    decode_json<Info>("GET /v4/info", raw)?
+}
+
+/// `GET /v4/stats` — Returns current node CPU, memory, and player statistics.
+pub fn RestClient.get_stats(c: RestClient) -> Stats needs { LavalinkTransport } fails { LavalinkError } {
+    let raw = c.execute(.Get, "/v4/stats", .None)?
+    decode_json<Stats>("GET /v4/stats", raw)?
+}
+
+/// `GET /v4/loadtracks?identifier=...` — Resolves a URL or search query (`ytsearch:...`).
+pub fn RestClient.load_tracks(
+    c: RestClient,
+    identifier: str,
+) -> LoadResult needs { LavalinkTransport } fails { LavalinkError } {
+    let encoded_id = RestClient.url_encode(identifier)
+    let raw = c.execute(.Get, "/v4/loadtracks?identifier=$encoded_id", .None)?
+    let raw_bytes = std.bytes.of_str(raw)
+    let cursor = std.json.Cursor.new(raw_bytes.view_of())
+    let load_type = cursor.opt_str("loadType") catch {
+        e => fail LavalinkError.JsonDecode {
+            context: "loadtracks.loadType",
+            detail: e.format(),
+        },
+    }
+    let kind = load_type ?? fail LavalinkError.JsonDecode {
+        context: "loadtracks.loadType",
+        detail: "missing loadType field",
+    }
+
+    if kind == "empty" {
+        return .Empty
+    }
+
+    let data_cur = cursor.field("data") catch {
+        e => fail LavalinkError.JsonDecode {
+            context: "loadtracks.data",
+            detail: e.format(),
+        },
+    }
+
+    match kind {
+        "track" => {
+            let track = data_cur.decode<Track>() catch {
+                e => fail LavalinkError.JsonDecode {
+                    context: "loadtracks.track",
+                    detail: e.format(),
+                },
+            }
+            .TrackLoaded(track)
+        },
+        "playlist" => {
+            let playlist = data_cur.decode<PlaylistData>() catch {
+                e => fail LavalinkError.JsonDecode {
+                    context: "loadtracks.playlist",
+                    detail: e.format(),
+                },
+            }
+            .PlaylistLoaded(playlist)
+        },
+        "search" => {
+            let tracks = data_cur.decode<Vec<Track>>() catch {
+                e => fail LavalinkError.JsonDecode {
+                    context: "loadtracks.search",
+                    detail: e.format(),
+                },
+            }
+            .SearchResult(tracks)
+        },
+        "error" => {
+            let exc = data_cur.decode<Exception>() catch {
+                e => fail LavalinkError.JsonDecode {
+                    context: "loadtracks.error",
+                    detail: e.format(),
+                },
+            }
+            .Error(exc)
+        },
+        other => fail LavalinkError.JsonDecode {
+            context: "loadtracks.loadType",
+            detail: "unexpected loadType '$other'",
+        },
+    }
+}
+
+/// Convenience helper: searches YouTube (`ytsearch:<query>`).
+pub fn RestClient.search_yt(c: RestClient, query: str) -> LoadResult needs { LavalinkTransport } fails { LavalinkError } {
+    c.load_tracks("ytsearch:$query")?
+}
+
+/// Convenience helper: searches YouTube Music (`ytmsearch:<query>`).
+pub fn RestClient.search_ytm(c: RestClient, query: str) -> LoadResult needs { LavalinkTransport } fails { LavalinkError } {
+    c.load_tracks("ytmsearch:$query")?
+}
+
+/// Convenience helper: searches SoundCloud (`scsearch:<query>`).
+pub fn RestClient.search_sc(c: RestClient, query: str) -> LoadResult needs { LavalinkTransport } fails { LavalinkError } {
+    c.load_tracks("scsearch:$query")?
+}
+
+/// `GET /v4/decodetrack?encodedTrack=...` — Decodes a single base64 track string.
+pub fn RestClient.decode_track(
+    c: RestClient,
+    encoded_track: str,
+) -> Track needs { LavalinkTransport } fails { LavalinkError } {
+    let q = RestClient.url_encode(encoded_track)
+    let raw = c.execute(.Get, "/v4/decodetrack?encodedTrack=$q", .None)?
+    decode_json<Track>("GET /v4/decodetrack", raw)?
+}
+
+/// `POST /v4/decodetracks` — Batch-decodes multiple base64 track strings.
+pub fn RestClient.decode_tracks(
+    c: RestClient,
+    encoded_tracks: Vec<str>,
+) -> Vec<Track> needs { LavalinkTransport } fails { LavalinkError } {
+    let body = std.json.encode(encoded_tracks)
+    let raw = c.execute(.Post, "/v4/decodetracks", .Some(body))?
+    decode_json<Vec<Track>>("POST /v4/decodetracks", raw)?
+}
+
+/// `GET /v4/sessions/{sessionId}/players` — Lists all active guild players for this session.
+pub fn RestClient.get_players(
+    c: RestClient,
+    session_id: str,
+) -> Vec<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let raw = c.execute(.Get, "/v4/sessions/$session_id/players", .None)?
+    decode_json<Vec<Player>>("GET players", raw)?
+}
+
+/// `GET /v4/sessions/{sessionId}/players/{guildId}` — Gets a single guild player.
+pub fn RestClient.get_player(
+    c: RestClient,
+    session_id: str,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let raw = c.execute(.Get, "/v4/sessions/$session_id/players/$guild_id", .None)?
+    decode_json<Player>("GET player", raw)?
+}
+
+/// `PATCH /v4/sessions/{sessionId}/players/{guildId}?noReplace=...` — Updates playback, filters, or voice.
+pub fn RestClient.update_player(
+    c: RestClient,
+    session_id: str,
+    guild_id: str,
+    no_replace: bool,
+    request: UpdatePlayerRequest,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    if request.filters is .Some(filters) {
+        filters.validate()?
+    }
+    let body = std.json.encode(request)
+    let path = "/v4/sessions/$session_id/players/$guild_id?noReplace=$no_replace"
+    let raw = c.execute(.Patch, path, .Some(body))?
+    decode_json<Player>("PATCH player", raw)?
+}
+
+/// `DELETE /v4/sessions/{sessionId}/players/{guildId}` — Destroys a guild player.
+pub fn RestClient.destroy_player(
+    c: RestClient,
+    session_id: str,
+    guild_id: str,
+) -> () needs { LavalinkTransport } fails { LavalinkError } {
+    let _ = c.execute(.Delete, "/v4/sessions/$session_id/players/$guild_id", .None)?
+}
+
+/// `PATCH /v4/sessions/{sessionId}` — Configures session resuming and timeout.
+pub fn RestClient.update_session(
+    c: RestClient,
+    session_id: str,
+    request: UpdateSessionRequest,
+) -> Session needs { LavalinkTransport } fails { LavalinkError } {
+    let body = std.json.encode(request)
+    let raw = c.execute(.Patch, "/v4/sessions/$session_id", .Some(body))?
+    decode_json<Session>("PATCH session", raw)?
+}

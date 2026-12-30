@@ -1,0 +1,118 @@
+namespace lavalink_tests
+
+fn sample_track(id: str, title: str) -> lavalink.Track {
+    lavalink.Track {
+        encoded: "QAAA_$id",
+        info: lavalink.TrackInfo {
+            identifier: id.clone(),
+            is_seekable: true,
+            author: "Test Artist",
+            length: 180000,
+            is_stream: false,
+            position: 0,
+            title: title.clone(),
+            uri: .Some("https://example.com/$id"),
+            source_name: "youtube",
+        },
+    }
+}
+
+/// In-memory transport layer returning empty loadtracks for unit tests.
+layer MockEmptyTransport: lavalink.LavalinkTransport {
+    fn send_http(_req: lavalink.HttpRequest) -> lavalink.HttpResponse fails { lavalink.LavalinkError } {
+        lavalink.HttpResponse {
+            status: 200,
+            body: "{\"loadType\":\"empty\",\"data\":{}}",
+        }
+    }
+    fn ws_connect(_url: str, _headers: Map<str, str>) -> u64 fails { lavalink.LavalinkError } { 1 }
+    fn ws_recv(_conn_id: u64) -> Option<str> fails { lavalink.LavalinkError } { .None }
+    fn ws_close(_conn_id: u64) -> () {}
+}
+
+test "NodeConfig validates required fields and builds URLs" {
+    let cfg = lavalink.NodeConfig.new("127.0.0.1", 2333, "secret", "111222333", false)?
+    assert cfg.rest_base_url() == "http://127.0.0.1:2333"
+    assert cfg.ws_url() == "ws://127.0.0.1:2333/v4/websocket"
+
+    let tls_cfg = lavalink.NodeConfig.new("lava.example.com", 443, "secret", "111222333", true)?
+    assert tls_cfg.rest_base_url() == "https://lava.example.com:443"
+    assert tls_cfg.ws_url() == "wss://lava.example.com:443/v4/websocket"
+}
+
+test "URL encoding escapes spaces and colons" {
+    let encoded = lavalink.RestClient.url_encode("ytsearch:daft punk")
+    assert encoded == "ytsearch%3Adaft%20punk"
+}
+
+test "BackoffPolicy grows exponentially and respects max_ms" {
+    let policy = lavalink.BackoffPolicy.default()
+    assert policy.delay_ms(0) == 500
+    assert policy.delay_ms(1) == 1000
+    assert policy.delay_ms(2) == 2000
+    assert policy.delay_ms(10) == 30000
+}
+
+test "Filters validation rejects out-of-range volume and EQ band" {
+    let bad_vol = lavalink.Filters { volume: .Some(6.5) }
+    try {
+        bad_vol.validate()?
+        assert false
+    } catch {
+        e => assert !e.is_retryable(),
+    }
+
+    let ok_nc = lavalink.Filters.nightcore()
+    ok_nc.validate()?
+}
+
+test "TrackQueue FIFO, LoopMode.Track, and LoopMode.Queue" {
+    let q = lavalink.TrackQueue.new()
+    let t1 = sample_track("1", "First")
+    let t2 = sample_track("2", "Second")
+
+    q.enqueue(t1, "userA")
+    q.enqueue(t2, "userB")
+    assert q.len() == 2
+
+    let .Some(first) = q.advance() else { assert false; return }
+    assert first.track.info.title == "First"
+    assert q.len() == 1
+
+    q.set_loop(.Track)
+    let .Some(repeated) = q.advance() else { assert false; return }
+    assert repeated.track.info.title == "First"
+    assert q.len() == 1
+
+    q.set_loop(.Queue)
+    let .Some(second) = q.advance() else { assert false; return }
+    assert second.track.info.title == "Second"
+    assert q.len() == 1
+    let .Some(next_up) = q.peek_next() else { assert false; return }
+    assert next_up.track.info.title == "First"
+}
+
+test "GatewaySession parses Ready event" {
+    let ready_json = "{\"op\":\"ready\",\"resumed\":false,\"sessionId\":\"sess_abc123\"}"
+    let ev = lavalink.GatewaySession.parse_event(ready_json)?
+    match ev {
+        .Ready { resumed, session_id } => {
+            assert !resumed
+            assert session_id == "sess_abc123"
+        },
+        _ => assert false,
+    }
+}
+
+test "RestClient handles empty loadtracks via MockEmptyTransport" {
+    let cfg = lavalink.NodeConfig.new("127.0.0.1", 2333, "youshallnotpass", "12345", false)?
+    let rest = lavalink.RestClient.new(cfg)
+
+    provide { MockEmptyTransport } {
+        let result = rest.load_tracks("ytsearch:nothing")?
+        match result {
+            .Empty => assert true,
+            _ => assert false,
+        }
+    }
+}

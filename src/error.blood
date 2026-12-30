@@ -1,0 +1,86 @@
+namespace lavalink
+
+/// Structured error payload returned by Lavalink v4 REST endpoints on 4xx/5xx responses.
+@derive(std.Json, Eq, Show)
+pub struct LavalinkRestError {
+    pub timestamp: u64,
+    pub status: u16,
+    pub error: str,
+    pub trace: Option<str>,
+    pub message: str,
+    pub path: str,
+}
+
+/// Top-level error type for all Lavalink v4 client, REST, gateway, and queue operations.
+@derive(Eq, Show)
+pub enum LavalinkError {
+    /// Non-2xx HTTP response from Lavalink REST API.
+    HttpStatus {
+        status: u16,
+        message: str,
+        path: str,
+    },
+    /// Failed to serialize or deserialize a JSON payload.
+    JsonDecode {
+        context: str,
+        detail: str,
+    },
+    /// Underlying network or HTTP transport failure.
+    Transport {
+        detail: str,
+    },
+    /// Gateway WebSocket closed unexpectedly.
+    WebSocketClosed {
+        code: u16,
+        reason: str,
+        by_remote: bool,
+    },
+    /// Invalid node configuration, filter range, or input argument.
+    InvalidConfig {
+        field: str,
+        reason: str,
+    },
+    /// Operation requires an active Lavalink session ID (Ready event not yet received).
+    SessionNotReady,
+    /// Lavalink returned a load error for the requested track or playlist.
+    TrackLoadFailed {
+        message: str,
+        severity: str,
+    },
+    /// Queue operation failed because the queue is empty or index is out of bounds.
+    QueueError {
+        reason: str,
+    },
+}
+
+/// Returns true if the error is likely transient and safe to retry with backoff.
+pub fn LavalinkError.is_retryable(e: LavalinkError) -> bool {
+    match e {
+        .HttpStatus { status, .. } => status == 429 || status >= 500,
+        .Transport { .. } => true,
+        .WebSocketClosed { code, .. } => code != 4001 && code != 4002,
+        _ => false,
+    }
+}
+
+/// Formats a concise human-readable diagnostic string.
+pub fn LavalinkError.describe(e: LavalinkError) -> str {
+    match e {
+        .HttpStatus { status, message, path } =>
+            "Lavalink HTTP $status on $path: $message",
+        .JsonDecode { context, detail } =>
+            "JSON decode error in $context: $detail",
+        .Transport { detail } =>
+            "Transport error: $detail",
+        .WebSocketClosed { code, reason, by_remote } =>
+            "WebSocket closed (code=$code, by_remote=$by_remote): $reason",
+        .InvalidConfig { field, reason } =>
+            "Invalid config for '$field': $reason",
+        .SessionNotReady =>
+            "Lavalink session is not ready yet (waiting for Ready op)",
+        .TrackLoadFailed { message, severity } =>
+            "Track load failed [$severity]: $message",
+        .QueueError { reason } =>
+            "Queue error: $reason",
+    }
+}

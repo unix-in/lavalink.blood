@@ -1,0 +1,245 @@
+namespace lavalink
+
+/// Partial Discord voice state accumulated from Gateway `VOICE_STATE_UPDATE`
+/// and `VOICE_SERVER_UPDATE` dispatches before forwarding to Lavalink.
+@derive(Eq, Show)
+priv struct PendingVoice {
+    pub token: Option<str> = .None,
+    pub endpoint: Option<str> = .None,
+    pub session_id: Option<str> = .None,
+    pub channel_id: Option<str> = .None,
+}
+
+priv fn PendingVoice.empty() -> PendingVoice {
+    PendingVoice {}
+}
+
+priv fn PendingVoice.into_voice_state(v: PendingVoice) -> Option<VoiceState> {
+    match (v.token.clone(), v.endpoint.clone(), v.session_id.clone()) {
+        (.Some(tok), .Some(ep), .Some(sid)) => .Some(VoiceState {
+            token: tok,
+            endpoint: ep,
+            session_id: sid,
+            channel_id: v.channel_id.clone(),
+        }),
+        _ => .None,
+    }
+}
+
+/// High-level Lavalink v4 client coordinating REST, Gateway, Voice, and per-guild queues.
+pub struct LavalinkClient {
+    rest_client: RestClient,
+    gateway_session: GatewaySession,
+    queues: Map<str, TrackQueue> = Map.new(),
+    voice_states: Map<str, PendingVoice> = Map.new(),
+    node_stats: Option<Stats> = .None,
+}
+
+/// Creates a new `LavalinkClient` from a validated `NodeConfig`.
+pub fn LavalinkClient.new(config: NodeConfig) -> LavalinkClient {
+    LavalinkClient {
+        rest_client: RestClient.new(config.clone()),
+        gateway_session: GatewaySession.new(config),
+    }
+}
+
+/// Returns a view of the underlying `RestClient`.
+pub fn LavalinkClient.rest(c: LavalinkClient) -> view RestClient {
+    c.rest_client
+}
+
+/// Returns a view of the underlying `GatewaySession`.
+pub fn LavalinkClient.gateway(c: LavalinkClient) -> view GatewaySession {
+    c.gateway_session
+}
+
+/// Connects the underlying Gateway WebSocket session.
+pub fn LavalinkClient.connect(mut c: LavalinkClient) -> () needs { LavalinkTransport } fails { LavalinkError } {
+    c.gateway_session.connect()?
+}
+
+/// Disconnects the underlying Gateway WebSocket session.
+pub fn LavalinkClient.disconnect(mut c: LavalinkClient) -> () needs { LavalinkTransport } {
+    c.gateway_session.disconnect()
+}
+
+/// Returns the latest `Stats` received from the node, if any.
+pub fn LavalinkClient.stats(c: LavalinkClient) -> Option<Stats> {
+    c.node_stats
+}
+
+/// Returns the active Lavalink `Session-Id` or fails with `SessionNotReady`.
+pub fn LavalinkClient.require_session_id(c: LavalinkClient) -> str fails { LavalinkError } {
+    match c.gateway_session.session_id() {
+        .Some(sid) => sid,
+        .None => fail LavalinkError.SessionNotReady,
+    }
+}
+
+/// Enqueues a track for `guild_id`.
+pub fn LavalinkClient.enqueue(
+    mut c: LavalinkClient,
+    guild_id: str,
+    track: Track,
+    requester_id: str,
+) -> () {
+    let q = c.queues.get_cloned(guild_id) ?? TrackQueue.new()
+    q.enqueue(track, requester_id)
+    c.queues.insert(guild_id.clone(), move q)
+}
+
+/// Records a Discord `VOICE_STATE_UPDATE` and forwards to Lavalink once server info is also present.
+pub fn LavalinkClient.on_voice_state_update(
+    mut c: LavalinkClient,
+    guild_id: str,
+    session_id: str,
+    channel_id: Option<str>,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let entry = c.voice_states.get_cloned(guild_id) ?? PendingVoice.empty()
+    entry.session_id = .Some(session_id.clone())
+    entry.channel_id = channel_id.clone()
+    c.voice_states.insert(guild_id.clone(), move entry)
+    c.sync_voice_if_ready(guild_id)?
+}
+
+/// Records a Discord `VOICE_SERVER_UPDATE` and forwards to Lavalink once session info is also present.
+pub fn LavalinkClient.on_voice_server_update(
+    mut c: LavalinkClient,
+    guild_id: str,
+    token: str,
+    endpoint: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let entry = c.voice_states.get_cloned(guild_id) ?? PendingVoice.empty()
+    entry.token = .Some(token.clone())
+    entry.endpoint = .Some(endpoint.clone())
+    c.voice_states.insert(guild_id.clone(), move entry)
+    c.sync_voice_if_ready(guild_id)?
+}
+
+priv fn LavalinkClient.sync_voice_if_ready(
+    c: LavalinkClient,
+    guild_id: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let .Some(pending) = c.voice_states.get_cloned(guild_id) else { return .None }
+    let .Some(voice) = pending.into_voice_state() else { return .None }
+    let sid = c.require_session_id()?
+    let player = c.rest_client.update_player(
+        sid,
+        guild_id,
+        true,
+        UpdatePlayerRequest.set_voice(voice),
+    )?
+    .Some(player)
+}
+
+/// Advances the guild queue and starts playing the next track if one exists.
+pub fn LavalinkClient.play_next(
+    mut c: LavalinkClient,
+    guild_id: str,
+) -> Option<Player> needs { LavalinkTransport } fails { LavalinkError } {
+    let sid = c.require_session_id()?
+    let q = c.queues.get_cloned(guild_id) ?? TrackQueue.new()
+    let next = q.advance()
+    c.queues.insert(guild_id.clone(), move q)
+    match next {
+        .Some(item) => {
+            let player = c.rest_client.update_player(
+                sid,
+                guild_id,
+                false,
+                UpdatePlayerRequest.play_encoded(item.track.encoded),
+            )?
+            .Some(player)
+        },
+        .None => .None,
+    }
+}
+
+/// Stops playback in `guild_id` without destroying the voice connection.
+pub fn LavalinkClient.stop(
+    c: LavalinkClient,
+    guild_id: str,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let sid = c.require_session_id()?
+    let req = UpdatePlayerRequest {
+        track: .Some(UpdatePlayerTrack {}),
+    }
+    c.rest_client.update_player(sid, guild_id, false, req)?
+}
+
+/// Pauses or resumes playback in `guild_id`.
+pub fn LavalinkClient.set_paused(
+    c: LavalinkClient,
+    guild_id: str,
+    paused: bool,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let sid = c.require_session_id()?
+    let req = UpdatePlayerRequest {
+        paused: .Some(paused),
+    }
+    c.rest_client.update_player(sid, guild_id, true, req)?
+}
+
+/// Sets player volume (`0..=1000`, where `100` is default).
+pub fn LavalinkClient.set_volume(
+    c: LavalinkClient,
+    guild_id: str,
+    volume: u16,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    if volume > 1000 {
+        fail LavalinkError.InvalidConfig {
+            field: "volume",
+            reason: "player volume must be in 0..=1000",
+        }
+    }
+    let sid = c.require_session_id()?
+    let req = UpdatePlayerRequest {
+        volume: .Some(volume),
+    }
+    c.rest_client.update_player(sid, guild_id, true, req)?
+}
+
+/// Seeks to `position_ms` in the currently playing track.
+pub fn LavalinkClient.seek(
+    c: LavalinkClient,
+    guild_id: str,
+    position_ms: u64,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let sid = c.require_session_id()?
+    let req = UpdatePlayerRequest {
+        position: .Some(position_ms),
+    }
+    c.rest_client.update_player(sid, guild_id, true, req)?
+}
+
+/// Applies audio `Filters` to `guild_id` after validating parameter bounds.
+pub fn LavalinkClient.set_filters(
+    c: LavalinkClient,
+    guild_id: str,
+    filters: Filters,
+) -> Player needs { LavalinkTransport } fails { LavalinkError } {
+    let sid = c.require_session_id()?
+    let req = UpdatePlayerRequest {
+        filters: .Some(filters.clone()),
+    }
+    c.rest_client.update_player(sid, guild_id, true, req)?
+}
+
+/// Handles an incoming `GatewayEvent`, updating node stats and auto-advancing queues.
+pub fn LavalinkClient.handle_event(
+    mut c: LavalinkClient,
+    event: GatewayEvent,
+) -> () needs { LavalinkTransport } fails { LavalinkError } {
+    match event {
+        .Stats(s) => c.node_stats = .Some(s),
+        .TrackEnd { guild_id, reason, .. } => {
+            if reason.may_start_next() {
+                let _ = c.play_next(guild_id)?
+            }
+        },
+        .WebSocketClosed { guild_id, .. } => {
+            let _ = c.voice_states.remove(guild_id)
+        },
+        _ => {},
+    }
+}

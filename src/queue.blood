@@ -1,0 +1,189 @@
+namespace lavalink
+
+/// Loop behavior for a guild's `TrackQueue`.
+@derive(Copy, Eq, Show)
+pub enum LoopMode {
+    None,
+    Track,
+    Queue,
+}
+
+/// A track wrapped with the Discord user ID of whoever requested it.
+@derive(Eq, Show)
+pub struct QueuedTrack {
+    pub track: Track,
+    pub requester_id: str,
+}
+
+/// Per-guild FIFO audio queue with loop modes, history, and safe bounds checking.
+pub struct TrackQueue {
+    current_item: Option<QueuedTrack> = .None,
+    upcoming: Vec<QueuedTrack> = [],
+    past: Vec<QueuedTrack> = [],
+    mode: LoopMode = .None,
+    max_history: u64 = 50,
+}
+
+/// Creates an empty `TrackQueue` with `LoopMode.None` and a 50-track history cap.
+pub fn TrackQueue.new() -> TrackQueue {
+    TrackQueue {}
+}
+
+/// Returns the number of upcoming tracks waiting in the queue.
+pub fn TrackQueue.len(q: TrackQueue) -> u64 {
+    q.upcoming.len()
+}
+
+/// Returns true if no upcoming tracks are queued.
+pub fn TrackQueue.is_empty(q: TrackQueue) -> bool {
+    q.upcoming.is_empty()
+}
+
+/// Returns the currently playing track, if any.
+pub fn TrackQueue.current(q: TrackQueue) -> Option<QueuedTrack> {
+    q.current_item.clone()
+}
+
+/// Returns the active `LoopMode`.
+pub fn TrackQueue.loop_mode(q: TrackQueue) -> LoopMode {
+    q.mode
+}
+
+/// Updates the `LoopMode`.
+pub fn TrackQueue.set_loop(mut q: TrackQueue, mode: LoopMode) -> () {
+    q.mode = mode
+}
+
+/// Appends a track to the back of the queue.
+pub fn TrackQueue.enqueue(mut q: TrackQueue, track: Track, requester_id: str) -> () {
+    q.upcoming.push(QueuedTrack {
+        track: track.clone(),
+        requester_id: requester_id.clone(),
+    })
+}
+
+/// Inserts a track at the front of the queue (plays next).
+pub fn TrackQueue.enqueue_front(mut q: TrackQueue, track: Track, requester_id: str) -> () {
+    q.upcoming.insert(0, QueuedTrack {
+        track: track.clone(),
+        requester_id: requester_id.clone(),
+    }) catch {
+        std.NotFound { .. } => {}
+    }
+}
+
+/// Peeks at the next track without advancing the queue.
+pub fn TrackQueue.peek_next(q: TrackQueue) -> Option<QueuedTrack> {
+    q.upcoming.get_cloned(0)
+}
+
+/// Advances the queue according to the current `LoopMode` and returns the next track.
+pub fn TrackQueue.advance(mut q: TrackQueue) -> Option<QueuedTrack> {
+    if q.current_item is .Some(prev) {
+        match q.mode {
+            .Track => return .Some(prev.clone()),
+            .Queue => {
+                q.record_history(prev.clone())
+                q.upcoming.push(prev.clone())
+            },
+            .None => q.record_history(prev.clone()),
+        }
+    }
+
+    if q.upcoming.is_empty() {
+        q.current_item = .None
+        return .None
+    }
+
+    let next = q.upcoming.remove(0) catch {
+        std.NotFound { .. } => return .None,
+    }
+    q.current_item = .Some(next.clone())
+    .Some(next)
+}
+
+/// Moves back to the most recently played track in history, if available.
+pub fn TrackQueue.previous(mut q: TrackQueue) -> Option<QueuedTrack> fails { LavalinkError } {
+    if q.past.is_empty() {
+        fail LavalinkError.QueueError {
+            reason: "no previous track in history",
+        }
+    }
+    if q.current_item is .Some(cur) {
+        q.upcoming.insert(0, cur.clone()) catch {
+            std.NotFound { .. } => {}
+        }
+    }
+    let prev = q.past.pop() catch {
+        std.NotFound { .. } => fail LavalinkError.QueueError {
+            reason: "no previous track in history",
+        },
+    }
+    q.current_item = .Some(prev.clone())
+    .Some(prev)
+}
+
+/// Removes and returns the upcoming track at `index`.
+pub fn TrackQueue.remove_at(mut q: TrackQueue, index: u64) -> QueuedTrack fails { LavalinkError } {
+    if index >= q.upcoming.len() {
+        fail LavalinkError.QueueError {
+            reason: "queue index $index out of bounds (len=${q.upcoming.len()})",
+        }
+    }
+    q.upcoming.remove(index) catch {
+        std.NotFound { .. } => fail LavalinkError.QueueError {
+            reason: "queue index $index out of bounds",
+        },
+    }
+}
+
+/// Moves an upcoming track from `from_index` to `to_index`.
+pub fn TrackQueue.move_track(
+    mut q: TrackQueue,
+    from_index: u64,
+    to_index: u64,
+) -> () fails { LavalinkError } {
+    let count = q.upcoming.len()
+    if from_index >= count || to_index >= count {
+        fail LavalinkError.QueueError {
+            reason: "move indices ($from_index -> $to_index) out of bounds (len=$count)",
+        }
+    }
+    if from_index == to_index {
+        return
+    }
+    let item = q.upcoming.remove(from_index) catch {
+        std.NotFound { .. } => fail LavalinkError.QueueError {
+            reason: "move source index $from_index out of bounds",
+        },
+    }
+    q.upcoming.insert(to_index, item) catch {
+        std.NotFound { .. } => fail LavalinkError.QueueError {
+            reason: "move target index $to_index out of bounds",
+        },
+    }
+}
+
+/// Clears all upcoming tracks without stopping the current track.
+pub fn TrackQueue.clear(mut q: TrackQueue) -> () {
+    q.upcoming.clear()
+}
+
+/// Returns a snapshot of upcoming tracks.
+pub fn TrackQueue.upcoming_tracks(q: TrackQueue) -> Vec<QueuedTrack> {
+    q.upcoming.clone()
+}
+
+/// Returns a snapshot of recently played tracks (oldest first).
+pub fn TrackQueue.history(q: TrackQueue) -> Vec<QueuedTrack> {
+    q.past.clone()
+}
+
+priv fn TrackQueue.record_history(mut q: TrackQueue, item: QueuedTrack) -> () {
+    q.past.push(item.clone())
+    if q.past.len() > q.max_history {
+        let _ = q.past.remove(0) catch {
+            std.NotFound { .. } => return,
+        }
+    }
+}
