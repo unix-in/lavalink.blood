@@ -17,7 +17,7 @@ Author: **Ronkit Roy**
 Add `lavalink` from GitHub to your Blood project:
 
 ```bash
-blood pkg add github:<your-username>/lavalink.blood@v0.1.0
+blood pkg add github:unix-in/lavalink.blood@v0.1.0
 blood pkg lock
 ```
 

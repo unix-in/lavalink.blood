@@ -188,13 +188,13 @@
     <section id="install">
       <h2>Installation</h2>
       <p>Add <code>lavalink.blood</code> directly from GitHub using the Blood package manager:</p>
-      <pre><code>blood pkg add github:&lt;your-username&gt;/lavalink.blood@v0.1.0
+      <pre><code>blood pkg add github:unix-in/lavalink.blood@v0.1.0
 blood pkg lock</code></pre>
       <p>Or declare it in your <code>package.blood</code>:</p>
       <pre><code>deps: [
     Dep {
         name: "lavalink"
-        source: .Git { url: "https://github.com/&lt;your-username&gt;/lavalink.blood.git", tag: "v0.1.0" }
+        source: .Git { url: "https://github.com/unix-in/lavalink.blood.git", tag: "v0.1.0" }
         caps: [.Clock, .Net, .Random, .Scheduler]
     }
 ]</code></pre>
